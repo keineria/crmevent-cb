@@ -14,6 +14,7 @@ use App\Models\Expense;
 use App\Models\MailSetting;
 use App\Models\MailTemplate;
 use App\Models\PluginConnection;
+use App\Models\Registration;
 use App\Models\RegistrationParticipant;
 use App\Models\StandWorkbook;
 use App\Models\Survey;
@@ -37,6 +38,7 @@ final class AuditActions
         'surveys' => 'Encuestas',
         'contacts' => 'Contactos',
         'finance' => 'Finanzas',
+        'accounting' => 'Contabilidad',
         'reports' => 'Reportes',
         'stands' => 'Stand comercial',
         'settings' => 'Configuración',
@@ -123,6 +125,12 @@ final class AuditActions
         'expense.updated' => ['finance', 'Editó un costo'],
         'expense.deleted' => ['finance', 'Borró un costo'],
 
+        'invoice.sent' => ['accounting', 'Marcó una factura como enviada'],
+        'invoice.unsent' => ['accounting', 'Quitó la marca de factura enviada'],
+        'invoice.data_updated' => ['accounting', 'Corrigió los datos de una factura'],
+        'accounting.backfilled' => ['accounting', 'Trajo del plugin los datos de pago y facturación'],
+        'accounting.exported' => ['accounting', 'Descargó el Excel de contabilidad'],
+
         'report.exported' => ['reports', 'Descargó un CSV de reportes'],
 
         'stands.uploaded' => ['stands', 'Subió un Excel del stand comercial'],
@@ -177,6 +185,7 @@ final class AuditActions
             $subject instanceof Certificate => "{$subject->activity_name} · ".($subject->category?->name ?? ''),
             $subject instanceof CertificateRecipient => trim("{$subject->full_name} · {$subject->code}", ' ·'),
             $subject instanceof Expense => (string) $subject->concept,
+            $subject instanceof Registration => trim("Pedido #{$subject->number} · ".trim(($subject->billing['first_name'] ?? '').' '.($subject->billing['last_name'] ?? '')), ' ·'),
             $subject instanceof ContactImport => (string) $subject->original_name,
             $subject instanceof Contact => trim($subject->fullName().' · '.($subject->email ?? $subject->document_number ?? ''), ' ·') ?: "Contacto #{$subject->id}",
             $subject instanceof MailSetting => "Perfil {$subject->profile}",

@@ -10,9 +10,9 @@ use App\Models\PluginConnection;
 use App\Models\Registration;
 use App\Models\RegistrationActivity;
 use App\Models\RegistrationParticipant;
+use App\Services\Accounting\PaymentData;
 use App\Services\Contacts\ContactInsights;
 use App\Services\Contacts\ContactMatcher;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -175,6 +175,8 @@ class RegistrationSync
             'pedido' => '#'.$registration->number,
             'estado' => $registration->status,
             'participantes' => $registration->participants->pluck('full_name')->filter()->values()->all(),
+            // Contabilidad: keep a trace of an invoice already sent for an order that no longer exists.
+            ...($registration->invoice_sent_at ? ['factura_enviada' => $registration->invoice_number ?: 'sin número', 'total' => (float) $registration->total] : []),
         ]);
 
         return true;
@@ -220,7 +222,7 @@ class RegistrationSync
      */
     private function upsertOrder(array $order, array &$result): void
     {
-        $billing = Arr::only($order['billing'] ?? [], ['first_name', 'last_name', 'company', 'email', 'phone', 'city', 'state', 'state_name', 'country', 'country_name']);
+        $billing = PaymentData::billing($order);
 
         $registration = Registration::updateOrCreate(['wc_order_id' => (int) $order['id']], [
             'number' => (string) ($order['number'] ?? $order['id']),
@@ -231,6 +233,8 @@ class RegistrationSync
             'paid_at' => $this->date($order['paid_at'] ?? null),
             'billing' => $billing,
             'edition_year' => $this->editionYear($order),
+            // Bridge 1.3+: gateway, transaction and refunds for Contabilidad.
+            ...PaymentData::attributes($order),
         ]);
 
         $paid = $registration->isPaid();
