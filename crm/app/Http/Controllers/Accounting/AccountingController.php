@@ -11,6 +11,7 @@ use App\Services\Accounting\AccountingBook;
 use App\Services\Accounting\AccountingExport;
 use App\Services\Accounting\PaymentBackfill;
 use App\Services\CheckIn\ParticipantRecord;
+use App\Services\Plugin\EvrClient;
 use App\Support\Roles;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -176,12 +177,31 @@ class AccountingController extends Controller
         AuditLog::record('accounting.backfilled', $connection, $result);
 
         if ($result['updated'] === 0 && $result['outdated'] > 0) {
-            return back()->with('error', 'WordPress todavía tiene una versión anterior del puente. Sube el EVR CRM Bridge 1.3 y vuelve a intentarlo.');
+            return back()->with('error', $this->outdatedMessage($connection));
         }
 
         return back()->with('success', $result['updated'] > 0
             ? "Listo: {$result['updated']} compras quedaron con sus datos de pago y facturación."
             : 'No había compras pendientes por completar.');
+    }
+
+    /**
+     * Says which bridge version WordPress is really running. When the Plugins page already shows 1.3 but the site
+     * still answers like 1.2, the hosting is serving the old code from its PHP cache (OPcache).
+     */
+    private function outdatedMessage(PluginConnection $connection): string
+    {
+        try {
+            $version = (string) (EvrClient::for($connection)->ping()['bridge_version'] ?? '');
+        } catch (Throwable) {
+            $version = '';
+        }
+
+        $running = $version !== '' ? "WordPress está ejecutando el puente {$version}" : 'WordPress está ejecutando una versión anterior del puente';
+
+        return version_compare($version ?: '0', '1.3.0', '>=')
+            ? "WordPress dice que tiene el puente {$version}, pero sigue respondiendo sin los datos de pago. El hosting está usando el código anterior guardado en su caché de PHP (OPcache): púrgala o reinicia PHP desde el panel del hosting y vuelve a intentarlo."
+            : "{$running}. Si en Plugins ya aparece la 1.3.0, el hosting sigue usando el código anterior guardado en su caché de PHP (OPcache): púrgala (por ejemplo LiteSpeed Cache › Caja de herramientas › Purgar › Purgar caché de opcode) o reinicia PHP desde el panel del hosting, y vuelve a intentarlo. Si no, sube el EVR CRM Bridge 1.3.";
     }
 
     /**

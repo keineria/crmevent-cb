@@ -88,7 +88,9 @@ class PluginConnectionController extends Controller
             return back()->with('error', 'El sitio responde, pero EVR o WooCommerce no están activos.');
         }
 
-        return back()->with('success', 'Conexión correcta con '.($ping['site'] ?? 'el sitio').'.');
+        $version = isset($ping['bridge_version']) ? " (EVR CRM Bridge {$ping['bridge_version']})" : '';
+
+        return back()->with('success', 'Conexión correcta con '.($ping['site'] ?? 'el sitio').$version.'.');
     }
 
     public function sync(Request $request): RedirectResponse

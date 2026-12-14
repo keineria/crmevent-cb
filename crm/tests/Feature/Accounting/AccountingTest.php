@@ -254,9 +254,13 @@ class AccountingTest extends TestCase
         $old = $this->payload($r);
         unset($old['payment']);
         $this->connection();
-        Http::fake([self::BASE.'/orders/lookup' => Http::response(['data' => [$old], 'missing' => []])]);
+        Http::fake([
+            self::BASE.'/orders/lookup' => Http::response(['data' => [$old], 'missing' => []]),
+            self::BASE.'/ping' => Http::response(['ok' => true, 'bridge_version' => '1.2.0']),
+        ]);
 
-        $this->actingAs($this->user())->post('/contabilidad/traer-datos')->assertSessionHas('error');
+        $this->actingAs($this->user())->post('/contabilidad/traer-datos')
+            ->assertSessionHas('error', fn (string $m) => str_contains($m, 'ejecutando el puente 1.2.0') && str_contains($m, 'OPcache'));
 
         $this->assertNull($r->fresh()->payment_synced_at);
         $this->assertArrayNotHasKey('address_1', $r->fresh()->billing);
