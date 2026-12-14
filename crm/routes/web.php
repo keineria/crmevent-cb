@@ -40,6 +40,7 @@ Route::middleware('throttle:30,1')->prefix('pase/{participant}/{token}')->name('
 require __DIR__.'/contacts.php';
 require __DIR__.'/campaigns.php';
 require __DIR__.'/finance.php';
+require __DIR__.'/accounting.php';
 require __DIR__.'/registrations.php';
 require __DIR__.'/checkin.php';
 require __DIR__.'/certificates.php';

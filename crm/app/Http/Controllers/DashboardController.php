@@ -19,6 +19,12 @@ class DashboardController extends Controller
 {
     public function __invoke(Request $request): Response|RedirectResponse
     {
+        // Accounting-only staff land on Contabilidad.
+        if (! $request->user()->hasAnyRole([...Roles::REGISTRATION_VIEWERS, ...Roles::CONTACT_VIEWERS])
+            && $request->user()->hasAnyRole(Roles::ACCOUNTING_VIEWERS)) {
+            return redirect()->route('accounting.index');
+        }
+
         // Desk-only staff (e.g. Registro salidas) have nothing to read here; send them to their tool.
         if (! $request->user()->hasAnyRole([...Roles::REGISTRATION_VIEWERS, ...Roles::CONTACT_VIEWERS])
             && $request->user()->hasAnyRole(Roles::CHECKIN_STAFF)) {
