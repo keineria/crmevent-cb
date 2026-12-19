@@ -54,9 +54,12 @@
 			text(i, "link", "Enlace de todo el slide (opcional)", "https://") +
 			text(i, "alt", "Descripción de la imagen (SEO)", "Tangara multicolor, ave de Colombia") +
 			select(i, "pos", "Posición del texto", { left: "Izquierda", center: "Centro", right: "Derecha" }) +
+			select(i, "vpos", "Altura del texto", { top: "Arriba", middle: "Centro", bottom: "Abajo" }) +
+			select(i, "tsize", "Tamaño del título", { s: "Pequeño", m: "Normal", l: "Grande" }) +
 			select(i, "theme", "Color del texto", { dark: "Oscuro (fondo claro)", light: "Blanco (fondo oscuro)" }) +
 			'<label class="cbfh-f cbfh-chk"><input type="checkbox" data-key="hide_text_d"' + (s.hide_text_d ? " checked" : "") + '> La imagen de computador y tablet ya trae el texto (no mostrar textos ahí)</label>' +
 			select(i, "m_pos", "Posición del texto en celular", { "": "Igual que en computador", left: "Izquierda", center: "Centro", right: "Derecha" }) +
+			select(i, "m_vpos", "Altura del texto en celular", { "": "Igual que en computador", top: "Arriba", middle: "Centro", bottom: "Abajo" }) +
 			select(i, "m_mode", "Textos en celular", { same: "Los mismos", custom: "Distintos para celular", none: "Sin textos (la imagen ya los trae)" }) +
 			"</div>" +
 			'<div class="cbfh-grid cbfh-mob"' + (s.m_mode === "custom" ? "" : ' hidden') + ">" +

@@ -77,7 +77,7 @@ class CBFH_Render {
 			$html          .= '<style id="cbfh-css" data-no-optimize="1">' . self::asset( 'front.css' ) . '</style>';
 		}
 		$html .= sprintf(
-			'<style data-no-optimize="1">#%1$s{aspect-ratio:%2$s}@media (max-width:%3$dpx){#%1$s{aspect-ratio:%4$s}}@media (max-width:%5$dpx){#%1$s{aspect-ratio:%6$s}#%1$s .cbfh-only-dt{display:none}#%1$s .cbfh-box{width:var(--cbfh-wm,62%%)}#%1$s .cbfh-mp-left{justify-content:flex-start;text-align:left}#%1$s .cbfh-mp-center{justify-content:center;text-align:center}#%1$s .cbfh-mp-right{justify-content:flex-end;text-align:right}}@media (min-width:%7$dpx){#%1$s .cbfh-only-m{display:none}}</style>',
+			'<style data-no-optimize="1">#%1$s{aspect-ratio:%2$s}@media (max-width:%3$dpx){#%1$s{aspect-ratio:%4$s}}@media (max-width:%5$dpx){#%1$s{aspect-ratio:%6$s}#%1$s .cbfh-only-dt{display:none}#%1$s .cbfh-box{width:var(--cbfh-wm,62%%)}#%1$s .cbfh-mp-left{justify-content:flex-start;text-align:left}#%1$s .cbfh-mp-center{justify-content:center;text-align:center}#%1$s .cbfh-mp-right{justify-content:flex-end;text-align:right}#%1$s .cbfh-mv-top{align-items:flex-start}#%1$s .cbfh-mv-middle{align-items:center}#%1$s .cbfh-mv-bottom{align-items:flex-end}}@media (min-width:%7$dpx){#%1$s .cbfh-only-m{display:none}}</style>',
 			esc_attr( $uid ),
 			esc_attr( $ratio_d ),
 			$bp_t,
@@ -248,8 +248,10 @@ class CBFH_Render {
 			'em'     => array(),
 			'span'   => array( 'class' => true ),
 		);
-		$mpos = $s['m_pos'] ? ' cbfh-mp-' . $s['m_pos'] : '';
-		$out  = sprintf( '<div class="cbfh-c cbfh-%1$s cbfh-th-%2$s %3$s%4$s"><div class="cbfh-box">', esc_attr( $s['pos'] ), esc_attr( $s['theme'] ), esc_attr( $class ), esc_attr( $mpos ) );
+		$extra = ' cbfh-v-' . $s['vpos'] . ' cbfh-ts-' . $s['tsize'];
+		$extra .= $s['m_pos'] ? ' cbfh-mp-' . $s['m_pos'] : '';
+		$extra .= $s['m_vpos'] ? ' cbfh-mv-' . $s['m_vpos'] : '';
+		$out    = sprintf( '<div class="cbfh-c cbfh-%1$s cbfh-th-%2$s %3$s%4$s"><div class="cbfh-box">', esc_attr( $s['pos'] ), esc_attr( $s['theme'] ), esc_attr( $class ), esc_attr( $extra ) );
 		if ( '' !== $t['kicker'] ) {
 			$out .= '<p class="cbfh-k">' . esc_html( $t['kicker'] ) . '</p>';
 		}

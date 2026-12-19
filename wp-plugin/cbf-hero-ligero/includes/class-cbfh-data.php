@@ -101,6 +101,9 @@ class CBFH_Data {
 			'btn_url'     => '',
 			'pos'         => 'left',  // left | center | right.
 			'm_pos'       => '',      // '' (same) | left | center | right, on mobile.
+			'vpos'        => 'middle', // top | middle | bottom.
+			'm_vpos'      => '',      // '' (same) | top | middle | bottom, on mobile.
+			'tsize'       => 'm',     // s | m | l: title size.
 			'theme'       => 'dark',  // dark text | light text.
 			'hide_text_d' => false,   // image already carries the text on desktop/tablet.
 			'm_mode'      => 'same',  // same | custom | none.
@@ -160,6 +163,9 @@ class CBFH_Data {
 		}
 		$s['pos']         = isset( $raw['pos'] ) && in_array( $raw['pos'], array( 'left', 'center', 'right' ), true ) ? $raw['pos'] : 'left';
 		$s['m_pos']       = isset( $raw['m_pos'] ) && in_array( $raw['m_pos'], array( 'left', 'center', 'right' ), true ) ? $raw['m_pos'] : '';
+		$s['vpos']        = isset( $raw['vpos'] ) && in_array( $raw['vpos'], array( 'top', 'middle', 'bottom' ), true ) ? $raw['vpos'] : 'middle';
+		$s['m_vpos']      = isset( $raw['m_vpos'] ) && in_array( $raw['m_vpos'], array( 'top', 'middle', 'bottom' ), true ) ? $raw['m_vpos'] : '';
+		$s['tsize']       = isset( $raw['tsize'] ) && in_array( $raw['tsize'], array( 's', 'm', 'l' ), true ) ? $raw['tsize'] : 'm';
 		$s['theme']       = isset( $raw['theme'] ) && 'light' === $raw['theme'] ? 'light' : 'dark';
 		$s['hide_text_d'] = ! empty( $raw['hide_text_d'] );
 		$s['m_mode']      = isset( $raw['m_mode'] ) && in_array( $raw['m_mode'], array( 'same', 'custom', 'none' ), true ) ? $raw['m_mode'] : 'same';
