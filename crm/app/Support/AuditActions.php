@@ -9,11 +9,16 @@ use App\Models\CertificateRecipient;
 use App\Models\CertificateSigner;
 use App\Models\Contact;
 use App\Models\ContactImport;
+use App\Models\EventActivity;
 use App\Models\Expense;
 use App\Models\MailSetting;
 use App\Models\MailTemplate;
 use App\Models\PluginConnection;
+use App\Models\Registration;
 use App\Models\RegistrationParticipant;
+use App\Models\StandWorkbook;
+use App\Models\Survey;
+use App\Models\SurveyForm;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 
@@ -30,9 +35,12 @@ final class AuditActions
         'participant' => 'Participantes',
         'campaign' => 'Campañas',
         'certificates' => 'Certificados',
+        'surveys' => 'Encuestas',
         'contacts' => 'Contactos',
         'finance' => 'Finanzas',
+        'accounting' => 'Contabilidad',
         'reports' => 'Reportes',
+        'stands' => 'Stand comercial',
         'settings' => 'Configuración',
     ];
 
@@ -43,6 +51,8 @@ final class AuditActions
         'auth.failed' => ['session', 'Intento de acceso fallido'],
         'auth.lockout' => ['session', 'Acceso bloqueado por intentos'],
         'auth.blocked' => ['session', 'Intentó entrar con un usuario desactivado'],
+        'auth.password_reset_requested' => ['session', 'Pidió un enlace para restablecer su contraseña'],
+        'auth.password_reset_failed' => ['session', 'No se pudo enviar el enlace para restablecer la contraseña'],
         'auth.password_reset' => ['session', 'Restableció su contraseña'],
 
         'user.created' => ['user', 'Creó un usuario'],
@@ -96,6 +106,15 @@ final class AuditActions
         'certificate.downloaded' => ['certificates', 'Descargó el certificado de una persona'],
         'certificate.mail_updated' => ['certificates', 'Editó el correo del certificado'],
 
+        'survey.form_updated' => ['surveys', 'Editó las preguntas de una encuesta'],
+        'survey.enabled' => ['surveys', 'Activó la encuesta automática'],
+        'survey.disabled' => ['surveys', 'Apagó la encuesta automática'],
+        'survey.sent' => ['surveys', 'Envió la encuesta de una actividad'],
+        'survey.resent' => ['surveys', 'Reenvió la encuesta a una persona'],
+        'survey.exported' => ['surveys', 'Descargó las respuestas de una encuesta'],
+        'survey.tested' => ['surveys', 'Envió una prueba del correo de la encuesta'],
+        'survey.mail_updated' => ['surveys', 'Editó el correo de la encuesta'],
+
         'contacts.uploaded' => ['contacts', 'Subió un Excel de contactos'],
         'contacts.imported' => ['contacts', 'Importó contactos'],
         'contacts.template' => ['contacts', 'Descargó la plantilla de contactos'],
@@ -106,7 +125,22 @@ final class AuditActions
         'expense.updated' => ['finance', 'Editó un costo'],
         'expense.deleted' => ['finance', 'Borró un costo'],
 
+        'invoice.sent' => ['accounting', 'Marcó una factura como enviada'],
+        'invoice.unsent' => ['accounting', 'Quitó la marca de factura enviada'],
+        'invoice.data_updated' => ['accounting', 'Corrigió los datos de una factura'],
+        'accounting.backfilled' => ['accounting', 'Trajo del plugin los datos de pago y facturación'],
+        'accounting.exported' => ['accounting', 'Descargó el Excel de contabilidad'],
+
         'report.exported' => ['reports', 'Descargó un CSV de reportes'],
+
+        'stands.uploaded' => ['stands', 'Subió un Excel del stand comercial'],
+        'stands.replaced' => ['stands', 'Reemplazó un Excel del stand comercial'],
+        'stands.cell_updated' => ['stands', 'Editó una celda del stand comercial'],
+        'stands.downloaded' => ['stands', 'Descargó un Excel del stand comercial'],
+        'stands.deleted' => ['stands', 'Borró un Excel del stand comercial'],
+        'stands.google_key' => ['stands', 'Cambió la clave de Google del stand comercial'],
+        'stands.google_connected' => ['stands', 'Conectó una hoja de Google al stand comercial'],
+        'stands.purchase_updated' => ['stands', 'Marcó el seguimiento de un stand comprado'],
 
         'audit.exported' => ['settings', 'Descargó la auditoría'],
         'mail_setting.updated' => ['settings', 'Cambió el correo de envíos'],
@@ -115,6 +149,8 @@ final class AuditActions
         'plugin-connection.updated' => ['settings', 'Cambió la conexión con el plugin'],
         'plugin-connection.tested' => ['settings', 'Probó la conexión con el plugin'],
         'plugin-connection.synced' => ['settings', 'Sincronizó inscripciones del plugin'],
+        'plugin-connection.reconciled' => ['settings', 'Revisó los pedidos borrados en el plugin'],
+        'plugin.order-removed' => ['settings', 'Quitó un pedido que se borró en WordPress'],
     ];
 
     public static function label(string $action): string
@@ -144,13 +180,17 @@ final class AuditActions
             $subject instanceof Campaign, $subject instanceof MailTemplate => (string) $subject->name,
             $subject instanceof CertificateCategory => (string) $subject->name,
             $subject instanceof CertificateSigner => trim("{$subject->name} · {$subject->role}", ' ·'),
+            $subject instanceof SurveyForm => 'Encuesta de '.mb_strtolower(EventActivity::TYPE_LABELS[$subject->activity_type] ?? $subject->activity_type),
+            $subject instanceof Survey => "Encuesta · {$subject->activity_name}",
             $subject instanceof Certificate => "{$subject->activity_name} · ".($subject->category?->name ?? ''),
             $subject instanceof CertificateRecipient => trim("{$subject->full_name} · {$subject->code}", ' ·'),
             $subject instanceof Expense => (string) $subject->concept,
+            $subject instanceof Registration => trim("Pedido #{$subject->number} · ".trim(($subject->billing['first_name'] ?? '').' '.($subject->billing['last_name'] ?? '')), ' ·'),
             $subject instanceof ContactImport => (string) $subject->original_name,
             $subject instanceof Contact => trim($subject->fullName().' · '.($subject->email ?? $subject->document_number ?? ''), ' ·') ?: "Contacto #{$subject->id}",
             $subject instanceof MailSetting => "Perfil {$subject->profile}",
             $subject instanceof PluginConnection => 'Plugin de inscripciones',
+            $subject instanceof StandWorkbook => (string) $subject->name,
             default => class_basename($subject)." #{$subject->getKey()}",
         };
     }

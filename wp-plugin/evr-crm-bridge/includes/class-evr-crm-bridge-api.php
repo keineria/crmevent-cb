@@ -127,6 +127,16 @@ final class EVR_CRM_Bridge_API {
 			)
 		);
 
+		register_rest_route(
+			self::REST_NAMESPACE,
+			'/orders/lookup',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'lookup_orders' ),
+				'permission_callback' => $permission,
+			)
+		);
+
 		EVR_CRM_Bridge_Writer::register_routes( $permission );
 	}
 
@@ -228,6 +238,7 @@ final class EVR_CRM_Bridge_API {
 		$participants = self::load_participants( $order_ids );
 
 		$data        = array();
+		$deleted     = array();
 		$next_cursor = null;
 		foreach ( $page as $row ) {
 			$order_id = (int) $row['order_id'];
@@ -240,6 +251,8 @@ final class EVR_CRM_Bridge_API {
 
 			$order = wc_get_order( $order_id );
 			if ( ! $order || ! is_a( $order, 'WC_Abstract_Order' ) ) {
+				// Deleted for good in WooCommerce: the CRM removes its copy.
+				$deleted[] = $order_id;
 				continue;
 			}
 
@@ -252,8 +265,59 @@ final class EVR_CRM_Bridge_API {
 		return new WP_REST_Response(
 			array(
 				'data'        => $data,
+				'deleted'     => $deleted,
 				'next_cursor' => $next_cursor,
 				'has_more'    => $has_more,
+			),
+			200
+		);
+	}
+
+	/**
+	 * POST /orders/lookup — the current state of the orders the CRM already has, so it can notice the ones that
+	 * were deleted or trashed in WooCommerce. Body: {"ids": [1, 2, ...]} (100 at most).
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function lookup_orders( $request ) {
+		if ( ! self::evr_tables_exist() ) {
+			return self::unavailable();
+		}
+		if ( ! self::woocommerce_active() ) {
+			return new WP_Error( 'evr_crm_unavailable', __( 'WooCommerce no está activo.', 'evr-crm-bridge' ), array( 'status' => 503 ) );
+		}
+
+		$params = (array) $request->get_json_params();
+		$ids    = isset( $params['ids'] ) && is_array( $params['ids'] ) ? $params['ids'] : array();
+		$ids    = array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) );
+		if ( count( $ids ) > 100 ) {
+			return new WP_Error( 'evr_crm_too_many', __( 'Envía como máximo 100 pedidos por consulta.', 'evr-crm-bridge' ), array( 'status' => 422 ) );
+		}
+
+		$existing = array();
+		$missing  = array();
+		foreach ( $ids as $order_id ) {
+			$order = wc_get_order( $order_id );
+			if ( $order && is_a( $order, 'WC_Abstract_Order' ) ) {
+				$existing[ $order_id ] = $order;
+			} else {
+				$missing[] = $order_id;
+			}
+		}
+
+		$participants = self::load_participants( array_keys( $existing ) );
+		$data         = array();
+		foreach ( $existing as $order_id => $order ) {
+			$item                 = self::format_order( $order );
+			$item['participants'] = isset( $participants[ $order_id ] ) ? $participants[ $order_id ] : array();
+			$data[]               = $item;
+		}
+
+		return new WP_REST_Response(
+			array(
+				'data'    => $data,
+				'missing' => $missing,
 			),
 			200
 		);
@@ -473,8 +537,98 @@ final class EVR_CRM_Bridge_API {
 				'state_name'   => self::state_name( $country, $state ),
 				'country'      => $country,
 				'country_name' => self::country_name( $country ),
+				'address_1'    => (string) $order->get_billing_address_1(),
+				'address_2'    => (string) $order->get_billing_address_2(),
+				'postcode'     => (string) $order->get_billing_postcode(),
+				'extra'        => self::billing_extra( $order ),
+			),
+			// Since 1.3: where the money came in, for the CRM's accounting view.
+			'payment'     => array(
+				'method'          => (string) $order->get_payment_method(),
+				'method_title'    => (string) $order->get_payment_method_title(),
+				'transaction_id'  => (string) $order->get_transaction_id(),
+				'created_via'     => (string) $order->get_created_via(),
+				'customer_note'   => (string) $order->get_customer_note(),
+				'refunded_total'  => (string) $order->get_total_refunded(),
+				'tax_total'       => (string) $order->get_total_tax(),
+				'completed_at'    => self::wc_date( $order->get_date_completed() ),
+				'original_method' => (string) $order->get_meta( '_evr_manual_original_payment_method', true ),
+				'original_title'  => (string) $order->get_meta( '_evr_manual_original_payment_method_title', true ),
+				'references'      => self::payment_references( $order ),
 			),
 		);
+	}
+
+	/**
+	 * Extra billing fields added to the checkout by other plugins or by the checkout block (document type and
+	 * number, NIT, business name…), which WooCommerce keeps as order meta. Only short text values.
+	 *
+	 * @param WC_Abstract_Order $order Order.
+	 * @return array<string, string>
+	 */
+	private static function billing_extra( $order ) {
+		$standard = array( 'first_name', 'last_name', 'company', 'email', 'phone', 'address_1', 'address_2', 'city', 'state', 'postcode', 'country', 'address_index' );
+		$extra    = array();
+
+		foreach ( $order->get_meta_data() as $meta ) {
+			$data  = $meta->get_data();
+			$key   = (string) $data['key'];
+			$value = $data['value'];
+			if ( ! is_scalar( $value ) || '' === trim( (string) $value ) ) {
+				continue;
+			}
+
+			if ( preg_match( '#^_wc_billing/(.+)$#', $key, $m ) ) {
+				// Checkout block additional fields: _wc_billing/namespace/field.
+				$name = $m[1];
+			} elseif ( preg_match( '/^_?billing_(.+)$/', $key, $m ) && ! in_array( $m[1], $standard, true ) ) {
+				$name = $m[1];
+			} elseif ( preg_match( '#(^|[_/-])(document|documento|dni|nit|cedula|identificacion|identification|tax_?id|vat_?number)([_/-]|$)#i', $key ) && 0 !== strpos( $key, '_evr' ) ) {
+				$name = ltrim( $key, '_' );
+			} else {
+				continue;
+			}
+
+			$extra[ substr( sanitize_key( str_replace( '/', '_', $name ) ), 0, 60 ) ] = substr( sanitize_text_field( (string) $value ), 0, 200 );
+			if ( count( $extra ) >= 20 ) {
+				break;
+			}
+		}
+
+		return $extra;
+	}
+
+	/**
+	 * Payment references that gateways such as Wompi or PayU keep as order meta, besides the transaction ID.
+	 *
+	 * @param WC_Abstract_Order $order Order.
+	 * @return array<string, string>
+	 */
+	private static function payment_references( $order ) {
+		$refs = array();
+
+		foreach ( $order->get_meta_data() as $meta ) {
+			$data  = $meta->get_data();
+			$key   = (string) $data['key'];
+			$value = $data['value'];
+			if ( ! is_scalar( $value ) || '' === trim( (string) $value ) ) {
+				continue;
+			}
+			if ( ! preg_match( '/(wompi|payu|transaction|transaccion|reference|referencia|authorization|autorizacion|payment_id|cus\b|_ref$)/i', $key ) ) {
+				continue;
+			}
+			// Never pass on anything that looks like a secret or a card.
+			if ( preg_match( '/(secret|token|key|signature|hash|card|cvv|password)/i', $key ) ) {
+				continue;
+			}
+
+			$refs[ substr( sanitize_key( ltrim( $key, '_' ) ), 0, 60 ) ] = substr( sanitize_text_field( (string) $value ), 0, 200 );
+			if ( count( $refs ) >= 10 ) {
+				break;
+			}
+		}
+
+		return $refs;
 	}
 
 	/**

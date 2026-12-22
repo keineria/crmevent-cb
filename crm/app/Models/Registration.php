@@ -10,7 +10,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * A WooCommerce order with EVR participants, mirrored from the plugin.
  */
-#[Fillable(['wc_order_id', 'number', 'status', 'currency', 'total', 'ordered_at', 'paid_at', 'billing', 'buyer_contact_id', 'edition_year'])]
+#[Fillable([
+    'wc_order_id', 'number', 'status', 'currency', 'total', 'ordered_at', 'paid_at', 'billing', 'buyer_contact_id', 'edition_year',
+    'payment_method', 'payment_method_title', 'transaction_id', 'payment_details', 'refunded_total', 'payment_synced_at',
+    'invoice_data', 'invoice_sent_at', 'invoice_sent_by', 'invoice_number', 'invoice_note',
+])]
 class Registration extends Model
 {
     /** WooCommerce statuses that mean the order was paid (or approved by the registration desk). */
@@ -25,6 +29,7 @@ class Registration extends Model
         'refunded' => 'Reembolsada',
         'failed' => 'Fallida',
         'checkout-draft' => 'Borrador',
+        'trash' => 'En la papelera',
     ];
 
     protected function casts(): array
@@ -34,6 +39,11 @@ class Registration extends Model
             'ordered_at' => 'datetime',
             'paid_at' => 'datetime',
             'billing' => 'array',
+            'payment_details' => 'array',
+            'refunded_total' => 'decimal:2',
+            'payment_synced_at' => 'datetime',
+            'invoice_data' => 'array',
+            'invoice_sent_at' => 'datetime',
         ];
     }
 
@@ -45,6 +55,11 @@ class Registration extends Model
     public function buyer(): BelongsTo
     {
         return $this->belongsTo(Contact::class, 'buyer_contact_id');
+    }
+
+    public function invoiceSender(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'invoice_sent_by');
     }
 
     public function isPaid(): bool

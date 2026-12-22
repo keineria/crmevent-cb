@@ -8,6 +8,10 @@ use App\Models\RegistrationParticipant;
 use App\Services\Campaigns\CampaignRenderer;
 use App\Services\CheckIn\CheckinQr;
 use App\Services\CheckIn\ParticipantRecord;
+use App\Services\Passes\AppleWalletPass;
+use App\Services\Passes\CalendarFeed;
+use App\Services\Passes\GoogleWalletPass;
+use App\Services\Passes\PassLinks;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
@@ -34,7 +38,7 @@ class CheckinQrMail extends Mailable
     private ?array $sampleActivities = null;
 
     /**
-     * @param  array{subject?: string|null, preheader?: string|null, body?: string|null}|null  $draft  Unsaved content, for previews.
+     * @param  array{subject?: string|null, preheader?: string|null, body?: string|null, body_format?: string|null}|null  $draft  Unsaved content, for previews.
      */
     public function __construct(public RegistrationParticipant $participant, public ?array $draft = null) {}
 
@@ -73,12 +77,14 @@ class CheckinQrMail extends Mailable
         $renderer = app(CampaignRenderer::class);
         $preheader = $this->part('preheader');
 
+        $body = $this->bodyHtml();
+
         return new Content(
-            view: 'mail.checkin-qr',
+            view: CampaignRenderer::isDocument($body) ? 'mail.standalone' : 'mail.checkin-qr',
             with: [
                 'subject' => $this->renderedSubject(),
                 'preheader' => $preheader ? $renderer->replace($preheader, $this->values(), escape: false) : null,
-                'body' => $this->bodyHtml(),
+                'body' => $body,
                 'png' => app(CheckinQr::class)->png($this->participant, 8),
             ],
         );
@@ -98,7 +104,7 @@ class CheckinQrMail extends Mailable
             $body = "@@qr@@\n\n".$body;
         }
 
-        $html = $renderer->replace($renderer->html($body), $this->values(), escape: true);
+        $html = $renderer->replace($renderer->html($body, format: $this->format()), $this->values(), escape: true);
 
         return preg_replace_callback('/(?:<p>)?@@(qr|actividades)@@(?:<\/p>)?/', fn (array $m) => $m[1] === 'qr'
             ? $this->qrBlock()
@@ -134,6 +140,11 @@ class CheckinQrMail extends Mailable
     /**
      * Subject, preheader or body: from the draft when previewing, else from the saved template.
      */
+    private function format(): string
+    {
+        return $this->part('body_format') ?: CampaignRenderer::FORMAT_MARKDOWN;
+    }
+
     private function part(string $part): ?string
     {
         return $this->draft !== null ? ($this->draft[$part] ?? null) : $this->template()->{$part};
@@ -150,7 +161,36 @@ class CheckinQrMail extends Mailable
 
         return '<div style="text-align:center;margin:24px 0;">'
             .'<img src="%%QR_SRC%%" alt="Código QR '.$code.'" width="240" height="240" style="width:240px;height:240px;">'
-            .'<p style="font-size:20px;font-weight:bold;letter-spacing:2px;margin:8px 0 0;color:#1F2A1C;">'.$code.'</p></div>';
+            .'<p style="font-size:20px;font-weight:bold;letter-spacing:2px;margin:8px 0 0;color:#1F2A1C;">'.$code.'</p>'
+            .$this->buttons().'</div>';
+    }
+
+    /**
+     * Wallet buttons (only for the wallets with keys set up) and calendar buttons, under the QR.
+     */
+    private function buttons(): string
+    {
+        $sample = $this->sampleActivities !== null;
+        $p = $this->participant;
+        $calendar = $sample ? '#' : PassLinks::calendar($p);
+
+        $wallet = array_filter([
+            'Agregar a Apple Wallet' => $sample ? (AppleWalletPass::configured() ? '#' : null) : PassLinks::apple($p),
+            'Guardar en Google Wallet' => $sample ? (GoogleWalletPass::configured() ? '#' : null) : PassLinks::google($p),
+        ]);
+        $calendars = [
+            'Agregar a Google Calendar' => $sample ? '#' : app(CalendarFeed::class)->googleSubscribeLink($calendar),
+            'iPhone, Outlook y otros (.ics)' => $calendar,
+        ];
+
+        $row = fn (array $links, string $background, string $color) => '<p style="margin:12px 0 0;">'.implode(' ', array_map(
+            fn (string $label, string $url) => '<a href="'.e($url).'" style="display:inline-block;margin:4px;padding:10px 16px;border-radius:8px;'
+                ."background:{$background};color:{$color};font-size:14px;font-weight:600;text-decoration:none;\">".e($label).'</a>',
+            array_keys($links), $links,
+        )).'</p>';
+
+        return ($wallet ? $row($wallet, '#1F2A1C', '#FFFFFF') : '')
+            .$row($calendars, '#EEF3EC', '#2F5D2A');
     }
 
     private function activitiesBlock(): string
