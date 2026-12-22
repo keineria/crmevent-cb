@@ -15,7 +15,7 @@ class ContactEdition extends Model
 
     protected function casts(): array
     {
-        return ['details' => 'array'];
+        return ['details' => 'array', 'spent' => 'float'];
     }
 
     public function contact(): BelongsTo

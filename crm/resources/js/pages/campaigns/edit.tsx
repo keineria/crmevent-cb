@@ -1,27 +1,38 @@
 import ContentEditor from '@/components/campaigns/content-editor';
 import Flash from '@/components/campaigns/flash';
-import SegmentBuilder, { type SegmentOptions } from '@/components/campaigns/segment-builder';
+import LaunchDialog, { type Sender } from '@/components/campaigns/launch-dialog';
+import SegmentBuilder, { type AudienceOption, type SegmentOptions } from '@/components/campaigns/segment-builder';
 import TestDialog from '@/components/campaigns/test-dialog';
-import { type CampaignStatus, type Content, type Segment, StatusBadge } from '@/components/campaigns/types';
-import { crmJson } from '@/components/checkin/types';
+import { type Anchor, type CampaignStatus, type Content, type Fair, type Segment, StatusBadge } from '@/components/campaigns/types';
 import Heading from '@/components/heading';
-import InputError from '@/components/input-error';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
-import { number } from '@/lib/format';
+import { dateTime, day } from '@/lib/format';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { CalendarClock, LayoutTemplate, LoaderCircle, Save, Send, Trash2, TriangleAlert } from 'lucide-react';
+import { BookmarkPlus, CalendarClock, LayoutTemplate, LoaderCircle, Save, Trash2, TriangleAlert } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 
 interface PageProps {
-    campaign: Content & { id: number; segment: Segment; status: CampaignStatus; scheduled_at: string | null };
+    campaign: Content & {
+        id: number;
+        segment: Segment;
+        status: CampaignStatus;
+        scheduled_at: string | null;
+        anchor: Anchor | null;
+        anchor_label: string | null;
+        business_hours: boolean;
+        continuous_until: string | null;
+    };
     options: SegmentOptions;
+    audiences: AudienceOption[];
+    fair: Fair | null;
+    window: string;
     fields: Record<string, string>;
-    sender: { ready: boolean; from: string | null; hourly: number; daily: number | null };
+    sender: Sender;
     testEmail: string;
     [key: string]: unknown;
 }
@@ -29,7 +40,7 @@ interface PageProps {
 type Form = Content & { segment: Segment };
 
 export default function CampaignEdit() {
-    const { campaign, options, fields, sender, testEmail } = usePage<PageProps>().props;
+    const { campaign, options, audiences, fair, window: allowedHours, fields, sender, testEmail } = usePage<PageProps>().props;
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Campañas', href: '/campaigns' },
         { title: campaign.name, href: `/campaigns/${campaign.id}/edit` },
@@ -76,8 +87,19 @@ export default function CampaignEdit() {
                         <LaunchDialog
                             segment={data.segment}
                             sender={sender}
-                            scheduledAt={campaign.scheduled_at}
-                            onLaunch={(scheduled_at) => save(() => router.post(`/campaigns/${campaign.id}/launch`, { scheduled_at }))}
+                            campaign={campaign}
+                            options={options}
+                            fair={fair}
+                            window={allowedHours}
+                            onLaunch={(launch) =>
+                                save(() =>
+                                    router.post(`/campaigns/${campaign.id}/launch`, {
+                                        ...launch,
+                                        anchor: launch.anchor ? { ...launch.anchor } : null,
+                                    }),
+                                )
+                            }
+                            onStagger={(stagger) => save(() => router.post(`/campaigns/${campaign.id}/stagger`, { ...stagger }))}
                         />
                     </div>
                 </div>
@@ -97,7 +119,13 @@ export default function CampaignEdit() {
                     <Alert>
                         <CalendarClock className="h-4 w-4" aria-hidden />
                         <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                            Está programada. Los cambios que guardes se enviarán en la fecha elegida.
+                            <span>
+                                Está programada
+                                {campaign.scheduled_at && ` para el ${dateTime.format(new Date(`${campaign.scheduled_at}:00-05:00`))}`}
+                                {campaign.anchor_label && ` (${campaign.anchor_label.toLowerCase()})`}
+                                {campaign.continuous_until && ` y seguirá abierta hasta el ${day(campaign.continuous_until)}`}. Los cambios que
+                                guardes se enviarán en esa fecha.
+                            </span>
                             <Button type="button" variant="outline" size="sm" onClick={() => router.post(`/campaigns/${campaign.id}/cancel`)}>
                                 Quitar programación
                             </Button>
@@ -112,11 +140,12 @@ export default function CampaignEdit() {
                     <ContentEditor data={data} setData={setData} errors={errors} fields={fields} />
                 </section>
 
-                <section aria-labelledby="segment-title" className="grid max-w-3xl gap-4">
+                <section aria-labelledby="segment-title" className="grid max-w-3xl grid-cols-1 gap-4">
                     <h2 id="segment-title" className="text-lg font-semibold">
                         2. Público
                     </h2>
-                    <SegmentBuilder value={data.segment} onChange={(s) => setData('segment', s)} options={options} />
+                    <SegmentBuilder value={data.segment} onChange={(s) => setData('segment', s)} options={options} audiences={audiences} />
+                    <SaveAudience segment={data.segment} />
                 </section>
 
                 <div className="flex flex-wrap gap-2 border-t pt-4">
@@ -146,103 +175,57 @@ export default function CampaignEdit() {
     );
 }
 
-function LaunchDialog({
-    segment,
-    sender,
-    scheduledAt,
-    onLaunch,
-}: {
-    segment: Segment;
-    sender: PageProps['sender'];
-    scheduledAt: string | null;
-    onLaunch: (scheduledAt: string | null) => void;
-}) {
+/** Keeps the current filters with a name, to use them in other campaigns. */
+function SaveAudience({ segment }: { segment: Segment }) {
     const [open, setOpen] = useState(false);
-    const [mode, setMode] = useState<'now' | 'later'>(scheduledAt ? 'later' : 'now');
-    const [when, setWhen] = useState(scheduledAt ?? '');
-    const [preview, setPreview] = useState<{ count: number; summary: string[] } | null>(null);
-    const [error, setError] = useState<string | null>(null);
+    const [name, setName] = useState('');
+    if (Object.keys(segment).length === 0) return null;
 
-    const openDialog = (next: boolean) => {
-        setOpen(next);
-        if (next) {
-            setPreview(null);
-            crmJson<{ count: number; summary: string[] }>('/campaigns/segment/count', { segment })
-                .then(setPreview)
-                .catch((e: Error) => setError(e.message));
-        }
-    };
-
-    const hours = preview ? Math.ceil(preview.count / sender.hourly) : 0;
+    const save = () =>
+        router.post(
+            '/campaigns/audiences',
+            { name, segment: segment as never },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onSuccess: () => {
+                    setOpen(false);
+                    setName('');
+                },
+            },
+        );
 
     return (
-        <Dialog open={open} onOpenChange={openDialog}>
+        <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button type="button" disabled={!sender.ready}>
-                    <Send aria-hidden />
-                    Enviar…
+                <Button type="button" variant="outline" className="justify-self-start">
+                    <BookmarkPlus aria-hidden />
+                    Guardar este público
                 </Button>
             </DialogTrigger>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Enviar la campaña</DialogTitle>
-                    <DialogDescription>Revisa a quién le llega antes de confirmar. Después no se puede deshacer lo que ya salió.</DialogDescription>
+                    <DialogTitle>Guardar este público</DialogTitle>
+                    <DialogDescription>
+                        Quedará en Campañas › Públicos. Se guardan los filtros, así que la lista siempre está al día.
+                    </DialogDescription>
                 </DialogHeader>
-
-                {error && <InputError message={error} />}
-                {preview ? (
-                    <div className="grid gap-3 text-sm">
-                        <p>
-                            Llegará a <strong className="tabular-nums">{number.format(preview.count)}</strong> personas
-                            {sender.from && (
-                                <>
-                                    {' '}
-                                    desde <span className="font-medium">{sender.from}</span>
-                                </>
-                            )}
-                            .
-                        </p>
-                        <ul className="text-muted-foreground list-disc pl-5">
-                            {preview.summary.map((s) => (
-                                <li key={s}>{s}</li>
-                            ))}
-                        </ul>
-                        <p className="text-muted-foreground">
-                            Se envían hasta {number.format(sender.hourly)} por hora
-                            {sender.daily ? ` y ${number.format(sender.daily)} por día` : ''}
-                            {hours > 1 ? `, así que tardará unas ${hours} horas en salir completa.` : '.'}
-                        </p>
-                    </div>
-                ) : (
-                    !error && <LoaderCircle className="h-5 w-5 animate-spin" aria-label="Contando" />
-                )}
-
-                <fieldset className="grid gap-2">
-                    <legend className="sr-only">Cuándo</legend>
-                    <label className="flex items-center gap-2 text-sm">
-                        <input type="radio" name="when" checked={mode === 'now'} onChange={() => setMode('now')} />
-                        Enviar ahora
-                    </label>
-                    <label className="flex items-center gap-2 text-sm">
-                        <input type="radio" name="when" checked={mode === 'later'} onChange={() => setMode('later')} />
-                        Programar (hora de Colombia)
-                    </label>
-                    {mode === 'later' && (
-                        <Input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} aria-label="Fecha y hora" />
-                    )}
-                </fieldset>
-
+                <Input
+                    value={name}
+                    maxLength={120}
+                    placeholder="Por ejemplo: Fieles de Cali"
+                    aria-label="Nombre del público"
+                    onChange={(e) => setName(e.target.value)}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            if (name.trim()) save();
+                        }
+                    }}
+                />
                 <DialogFooter>
-                    <Button
-                        type="button"
-                        disabled={!preview || preview.count === 0 || (mode === 'later' && !when)}
-                        onClick={() => {
-                            setOpen(false);
-                            onLaunch(mode === 'later' ? when : null);
-                        }}
-                    >
-                        {mode === 'later' ? <CalendarClock aria-hidden /> : <Send aria-hidden />}
-                        {mode === 'later' ? 'Programar' : `Enviar a ${preview ? number.format(preview.count) : '…'}`}
+                    <Button type="button" disabled={!name.trim()} onClick={save}>
+                        Guardar
                     </Button>
                 </DialogFooter>
             </DialogContent>

@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Campaign;
+use App\Models\CampaignAudience;
 use App\Models\Certificate;
 use App\Models\CertificateCategory;
 use App\Models\CertificateRecipient;
@@ -86,6 +87,11 @@ final class AuditActions
         'campaign.unscheduled' => ['campaign', 'Quitó la programación de una campaña'],
         'campaign.cancelled' => ['campaign', 'Canceló una campaña'],
         'campaign.retried' => ['campaign', 'Reintentó correos fallidos'],
+        'campaign.staggered' => ['campaign', 'Programó una campaña por niveles de fidelidad'],
+        'campaign.closed' => ['campaign', 'Cerró una campaña abierta'],
+        'campaign.fair-dates' => ['campaign', 'Cambió las fechas de la feria para las campañas'],
+        'audience.created' => ['campaign', 'Guardó un público'],
+        'audience.deleted' => ['campaign', 'Borró un público'],
         'template.created' => ['campaign', 'Creó una plantilla'],
         'template.updated' => ['campaign', 'Editó una plantilla'],
         'template.deleted' => ['campaign', 'Borró una plantilla'],
@@ -188,6 +194,7 @@ final class AuditActions
             $subject instanceof Registration => trim("Pedido #{$subject->number} · ".trim(($subject->billing['first_name'] ?? '').' '.($subject->billing['last_name'] ?? '')), ' ·'),
             $subject instanceof ContactImport => (string) $subject->original_name,
             $subject instanceof Contact => trim($subject->fullName().' · '.($subject->email ?? $subject->document_number ?? ''), ' ·') ?: "Contacto #{$subject->id}",
+            $subject instanceof CampaignAudience => (string) $subject->name,
             $subject instanceof MailSetting => "Perfil {$subject->profile}",
             $subject instanceof PluginConnection => 'Plugin de inscripciones',
             $subject instanceof StandWorkbook => (string) $subject->name,

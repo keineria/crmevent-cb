@@ -55,6 +55,8 @@ interface PageProps {
         allergies: string | null;
         activities: { name: string | null; type: string | null; date: string | null; status: string; total: number }[];
     }[];
+    /** Null for roles that don't see money. */
+    spend: { total: number | null; favorite: string | null } | null;
     canEdit: boolean;
     [key: string]: unknown;
 }
@@ -72,7 +74,7 @@ const STATUS: Record<Status, { label: string; className: string }> = {
 };
 
 export default function ContactShow() {
-    const { contact, editions, registrations, canEdit } = usePage<PageProps>().props;
+    const { contact, editions, registrations, spend, canEdit } = usePage<PageProps>().props;
     const title = contact.name ?? contact.email ?? 'Contacto';
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Contactos', href: '/contacts' },
@@ -134,6 +136,13 @@ export default function ContactShow() {
                                     {contact.products_manual ? 'Elegido a mano' : 'Calculado con sus compras'}
                                 </div>
                             </div>
+                            {spend && (
+                                <div>
+                                    <div className="text-muted-foreground text-xs">Gasto en todas las ferias</div>
+                                    <div className="font-medium tabular-nums">{spend.total === null ? 'Sin dato' : money.format(spend.total)}</div>
+                                    {spend.favorite && <div className="text-muted-foreground text-xs">Lo que más compra: {spend.favorite}</div>}
+                                </div>
+                            )}
                             <div>
                                 <div className="text-muted-foreground text-xs">Interacción con los correos</div>
                                 <Stars value={contact.stars} className="mt-1" />

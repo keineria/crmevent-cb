@@ -189,6 +189,10 @@ class ContactController extends Controller
                     'total' => (float) $a->total,
                 ]),
             ]),
+            'spend' => $request->user()->hasAnyRole([...Roles::CAMPAIGN_VIEWERS, ...Roles::FINANCE_VIEWERS]) ? [
+                'total' => $contact->editions->contains(fn (ContactEdition $e) => $e->spent !== null) ? (float) $contact->editions->sum('spent') : null,
+                'favorite' => Contact::PRODUCTS[$contact->favorite_product] ?? null,
+            ] : null,
             'canEdit' => $request->user()->hasAnyRole(Roles::CONTACT_EDITORS),
         ]);
     }

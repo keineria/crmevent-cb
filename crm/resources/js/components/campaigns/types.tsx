@@ -22,15 +22,64 @@ export interface CampaignStats {
 
 export interface Segment {
     tipos?: string[];
-    anios?: number[];
+    usuario?: string;
     min_visitas?: number;
+    max_visitas?: number;
+    anios?: number[];
+    anios_todos?: boolean;
+    no_anios?: number[];
+    gasto_min?: number;
+    gasto_max?: number;
+    gasto_anios?: number[];
+    pago?: string;
+    productos?: string[];
+    favorito?: string[];
+    no_productos?: string[];
     compro?: number;
     no_compro?: number;
+    sin_pagar?: number;
+    edicion_con?: string[];
+    edicion_sin?: string[];
+    grupo?: boolean;
     actividades?: number[];
     pais?: string;
-    productos?: string[];
+    paises?: string[];
+    departamentos?: string[];
+    ciudades?: string[];
+    generos?: string[];
+    perfiles?: string[];
+    idiomas?: string[];
     min_estrellas?: number;
-    usuario?: string;
+    max_estrellas?: number;
+    campana_id?: number;
+    campana_accion?: string;
+    descanso_dias?: number;
+}
+
+/** What /campaigns/segment/count answers. */
+export interface SegmentCount {
+    count: number;
+    /** In the segment but without an email, or unsubscribed. */
+    unreachable: number;
+    summary: string[];
+    finishes_at: string | null;
+    people: { id: number; name: string; city: string | null; fairs: number; spent: number | null; favorite: string | null }[];
+}
+
+/** The next fair, which campaigns count their dates from. */
+export interface Fair {
+    year: number;
+    start: string;
+    end: string;
+    days: number;
+}
+
+export interface Anchor {
+    tipo: 'inicio' | 'fin' | 'actividad';
+    anio?: number | null;
+    actividad?: number | null;
+    dias: number;
+    hora: string;
 }
 
 export interface Content {
