@@ -2,13 +2,18 @@
 
 namespace App\Models;
 
+use App\Services\Campaigns\SendWindow;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'subject', 'preheader', 'body', 'body_format', 'segment', 'status', 'scheduled_at', 'started_at', 'finished_at', 'created_by', 'updated_by'])]
+#[Fillable([
+    'name', 'subject', 'preheader', 'body', 'body_format', 'segment', 'status',
+    'scheduled_at', 'business_hours', 'schedule_anchor', 'continuous_until', 'audience_checked_at', 'started_at', 'finished_at',
+    'created_by', 'updated_by',
+])]
 class Campaign extends Model
 {
     public const DRAFT = 'draft';
@@ -37,6 +42,10 @@ class Campaign extends Model
         return [
             'segment' => 'array',
             'scheduled_at' => 'datetime',
+            'business_hours' => 'boolean',
+            'schedule_anchor' => 'array',
+            'continuous_until' => 'date:Y-m-d',
+            'audience_checked_at' => 'datetime',
             'started_at' => 'datetime',
             'finished_at' => 'datetime',
         ];
@@ -55,6 +64,13 @@ class Campaign extends Model
     public function isEditable(): bool
     {
         return in_array($this->status, [self::DRAFT, self::SCHEDULED], true);
+    }
+
+    /** Still adding people who enter the audience: until the end of its last day, Bogotá time. */
+    public function isOpen(): bool
+    {
+        return $this->continuous_until !== null
+            && now(SendWindow::TIMEZONE)->toDateString() <= $this->continuous_until->toDateString();
     }
 
     /**

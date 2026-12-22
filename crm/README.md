@@ -35,7 +35,7 @@ npm run types && npm run lint && npm run format:check && npm run build
 | Contactos: lista con filtros, importador de Excel/CSV (asistentes e interesados) | Listo |
 | Suscriptores del sitio web: formulario con doble confirmación (`POST /api/v1/subscribe`) | Listo |
 | Baja de difusiones: enlace y cabeceras `List-Unsubscribe` en todo `BroadcastMailable` | Listo |
-| Campañas y plantillas | Pendiente |
+| Campañas, plantillas y públicos | Listo |
 | EVR Bridge: sincronización con el plugin | Pendiente |
 
 Las variables `MAIL_*` del `.env` solo cubren correos del sistema (por ejemplo, recuperar contraseña). Los correos a participantes usan la cuenta configurada en **Configuración › Correo de envíos**, guardada cifrada con `APP_KEY`.

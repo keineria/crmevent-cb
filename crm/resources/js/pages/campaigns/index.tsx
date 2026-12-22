@@ -1,14 +1,18 @@
 import Flash from '@/components/campaigns/flash';
-import { type CampaignStats, type CampaignStatus, percent, StatusBadge } from '@/components/campaigns/types';
+import { type CampaignStats, type CampaignStatus, type Fair, percent, StatusBadge } from '@/components/campaigns/types';
 import Heading from '@/components/heading';
+import InputError from '@/components/input-error';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
-import { dateTime, number } from '@/lib/format';
+import { dateTime, day, number } from '@/lib/format';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, FileText, LayoutTemplate, Plus, TriangleAlert } from 'lucide-react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { CalendarDays, ChevronLeft, ChevronRight, FileText, LayoutTemplate, Plus, TriangleAlert, Users } from 'lucide-react';
+import { useState } from 'react';
 
 interface CampaignRow extends CampaignStats {
     id: number;
@@ -17,6 +21,8 @@ interface CampaignRow extends CampaignStats {
     status: CampaignStatus;
     segment: string[];
     scheduled_at: string | null;
+    anchor: string | null;
+    open_until: string | null;
     started_at: string | null;
     updated_at: string;
     creator: string | null;
@@ -32,13 +38,14 @@ interface PageProps {
     templates: { id: number; name: string }[];
     canEdit: boolean;
     senderReady: boolean;
+    fair: Fair | null;
     [key: string]: unknown;
 }
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Campañas', href: '/campaigns' }];
 
 export default function CampaignsIndex() {
-    const { campaigns, templates, canEdit, senderReady } = usePage<PageProps>().props;
+    const { campaigns, templates, canEdit, senderReady, fair } = usePage<PageProps>().props;
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -47,20 +54,30 @@ export default function CampaignsIndex() {
             <div className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <Heading title="Campañas" description="Boletines y anuncios por correo a los contactos que aceptan difusiones." />
-                    {canEdit && (
-                        <div className="flex flex-wrap gap-2">
-                            <Button variant="outline" asChild>
-                                <Link href="/campaigns/templates">
-                                    <LayoutTemplate aria-hidden />
-                                    Plantillas
-                                </Link>
-                            </Button>
-                            <NewCampaignDialog templates={templates} />
-                        </div>
-                    )}
+                    <div className="flex flex-wrap gap-2">
+                        <Button variant="outline" asChild>
+                            <Link href="/campaigns/audiences">
+                                <Users aria-hidden />
+                                Públicos
+                            </Link>
+                        </Button>
+                        {canEdit && (
+                            <>
+                                <Button variant="outline" asChild>
+                                    <Link href="/campaigns/templates">
+                                        <LayoutTemplate aria-hidden />
+                                        Plantillas
+                                    </Link>
+                                </Button>
+                                <NewCampaignDialog templates={templates} />
+                            </>
+                        )}
+                    </div>
                 </div>
 
                 <Flash />
+
+                <FairDates fair={fair} canEdit={canEdit} />
 
                 {canEdit && !senderReady && (
                     <Alert>
@@ -116,6 +133,8 @@ export default function CampaignsIndex() {
                                                 : c.started_at
                                                   ? dateTime.format(new Date(c.started_at))
                                                   : `Editada ${dateTime.format(new Date(c.updated_at))}`}
+                                            {c.status === 'scheduled' && c.anchor && <div>{c.anchor}</div>}
+                                            {c.open_until && <div>Abierta hasta el {day(c.open_until)}</div>}
                                         </td>
                                     </tr>
                                 ))}
@@ -181,5 +200,76 @@ function NewCampaignDialog({ templates }: { templates: { id: number; name: strin
                 </div>
             </DialogContent>
         </Dialog>
+    );
+}
+
+/** The fair that "30 días antes de la feria" counts from. */
+function FairDates({ fair, canEdit }: { fair: Fair | null; canEdit: boolean }) {
+    const [open, setOpen] = useState(false);
+    const { data, setData, put, processing, errors } = useForm({ start: fair?.start ?? '', end: fair?.end ?? '' });
+
+    return (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <CalendarDays className="text-primary h-4 w-4" aria-hidden />
+            {fair ? (
+                <span>
+                    Próxima feria: <strong className="font-medium">{day(fair.start)}</strong> a{' '}
+                    <strong className="font-medium">{day(fair.end)}</strong> de {fair.year}
+                    <span className="text-muted-foreground">
+                        {fair.days > 0 ? ` · ${fair.days === 1 ? 'falta 1 día' : `faltan ${number.format(fair.days)} días`}` : ' · en curso'}
+                    </span>
+                </span>
+            ) : (
+                <span className="text-muted-foreground">Aún no hay fechas de la próxima feria.</span>
+            )}
+            {canEdit && (
+                <Dialog open={open} onOpenChange={setOpen}>
+                    <DialogTrigger asChild>
+                        <Button variant="link" size="sm" className="h-auto p-0">
+                            {fair ? 'Cambiar' : 'Poner fechas'}
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Fechas de la próxima feria</DialogTitle>
+                            <DialogDescription>
+                                Las campañas programadas según la feria se mueven a la nueva fecha. No cambia nada en el plugin ni en el sitio web.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <form
+                            id="fair-dates"
+                            className="grid gap-4 sm:grid-cols-2"
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                put('/campaigns/fair', { preserveScroll: true, onSuccess: () => setOpen(false) });
+                            }}
+                        >
+                            <div className="grid content-start gap-2">
+                                <Label htmlFor="fair-start">Primer día</Label>
+                                <Input id="fair-start" type="date" required value={data.start} onChange={(e) => setData('start', e.target.value)} />
+                                <InputError message={errors.start} />
+                            </div>
+                            <div className="grid content-start gap-2">
+                                <Label htmlFor="fair-end">Último día</Label>
+                                <Input
+                                    id="fair-end"
+                                    type="date"
+                                    required
+                                    min={data.start}
+                                    value={data.end}
+                                    onChange={(e) => setData('end', e.target.value)}
+                                />
+                                <InputError message={errors.end} />
+                            </div>
+                        </form>
+                        <DialogFooter>
+                            <Button type="submit" form="fair-dates" disabled={processing}>
+                                Guardar
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+            )}
+        </div>
     );
 }

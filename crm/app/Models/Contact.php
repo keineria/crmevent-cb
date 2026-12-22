@@ -107,6 +107,17 @@ class Contact extends Model
         return $this->hasMany(RegistrationParticipant::class);
     }
 
+    /** Orders this person paid for, also the ones where others take part. */
+    public function purchases(): HasMany
+    {
+        return $this->hasMany(Registration::class, 'buyer_contact_id');
+    }
+
+    public function campaignRecipients(): HasMany
+    {
+        return $this->hasMany(CampaignRecipient::class);
+    }
+
     /**
      * Adds visits (distinct fair years attended), last_year attended and last_purchase_at (latest paid plugin order).
      */

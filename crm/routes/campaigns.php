@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Campaigns\AudienceController;
 use App\Http\Controllers\Campaigns\CampaignController;
 use App\Http\Controllers\Campaigns\MailTemplateController;
 use App\Support\Roles;
@@ -9,6 +10,10 @@ Route::middleware(['auth', Roles::middleware(Roles::CAMPAIGN_EDITORS)])->prefix(
     Route::post('/', [CampaignController::class, 'store'])->name('store');
     Route::post('preview', [CampaignController::class, 'preview'])->name('preview');
     Route::post('segment/count', [CampaignController::class, 'count'])->name('segment.count');
+
+    Route::post('audiences', [AudienceController::class, 'store'])->name('audiences.store');
+    Route::delete('audiences/{audience}', [AudienceController::class, 'destroy'])->name('audiences.destroy');
+    Route::put('fair', [AudienceController::class, 'saveFair'])->name('fair.update');
 
     Route::get('templates', [MailTemplateController::class, 'index'])->name('templates.index');
     Route::post('templates', [MailTemplateController::class, 'store'])->name('templates.store');
@@ -26,11 +31,15 @@ Route::middleware(['auth', Roles::middleware(Roles::CAMPAIGN_EDITORS)])->prefix(
         Route::post('{campaign}/resume', [CampaignController::class, 'resume'])->name('resume');
         Route::post('{campaign}/cancel', [CampaignController::class, 'cancel'])->name('cancel');
         Route::post('{campaign}/retry', [CampaignController::class, 'retry'])->name('retry');
+        Route::post('{campaign}/stagger', [CampaignController::class, 'stagger'])->name('stagger');
+        Route::post('{campaign}/finish', [CampaignController::class, 'finish'])->name('finish');
+        Route::post('{campaign}/follow-up', [CampaignController::class, 'followUp'])->name('follow-up');
         Route::post('{campaign}/duplicate', [CampaignController::class, 'duplicate'])->name('duplicate');
     });
 });
 
 Route::middleware(['auth', Roles::middleware(Roles::CAMPAIGN_VIEWERS)])->prefix('campaigns')->name('campaigns.')->group(function () {
     Route::get('/', [CampaignController::class, 'index'])->name('index');
+    Route::get('audiences', [AudienceController::class, 'index'])->name('audiences.index');
     Route::get('{campaign}', [CampaignController::class, 'show'])->whereNumber('campaign')->name('show');
 });

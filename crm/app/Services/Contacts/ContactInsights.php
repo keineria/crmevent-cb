@@ -14,6 +14,10 @@ use Illuminate\Support\Collection;
  *
  * - Preferred products: what they bought, from the plugin (paid orders) and from the fair masters (the
  *   CONFERENCIAS / SALIDAS / TALLERES / STAND columns, or the plan name). Left alone once staff set it by hand.
+ * - Favorite product: the one bought in the most fairs; when two tie, the one with the most seats (3 outings beat one
+ *   conference pass), then the order of Contact::PRODUCTS.
+ * - Spent per fair (contact_editions.spent, COP): the person's own activities in paid plugin orders, or the VALOR TOTAL
+ *   column of the fair master for the fairs before the plugin. Null when neither says; 0 is a courtesy.
  * - Stars (1 to 5): how much they engage with campaigns. Opening counts 70 % and clicking 30 %, over the campaigns
  *   they were sent; someone who opens and clicks every email gets 5, someone who never opens gets 1. Without any
  *   campaign sent there are no stars yet.
@@ -29,6 +33,14 @@ class ContactInsights
     private const PLAN_WORDS = ['conferencia' => 'conferencias', 'salida' => 'salidas', 'taller' => 'talleres', 'stand' => 'stand', 'networking' => 'otras'];
 
     private const PLAN_COLUMNS = ['registro', 'plan'];
+
+    /** Fair-master columns with the outing or workshop of each day. */
+    private const DAY_COLUMNS = [
+        'viernes' => 'salidas', 'sabado' => 'salidas', 'domingo' => 'salidas',
+        'jueves' => 'talleres', 'jueves taller' => 'talleres', 'vie taller' => 'talleres', 'sab taller' => 'talleres', 'dom taller' => 'talleres',
+    ];
+
+    private const SPENT_COLUMN = 'valor total';
 
     public function refresh(Contact $contact): void
     {
@@ -64,12 +76,91 @@ class ContactInsights
      */
     public function products(Contact $contact): array
     {
-        $found = [];
+        return self::sortProducts(array_keys($this->history($contact)));
+    }
+
+    /**
+     * The product they buy most; null when they have not bought any.
+     */
+    public function favorite(Contact $contact): ?string
+    {
+        $history = $this->history($contact);
+        $best = null;
+
+        foreach (array_intersect(array_keys(Contact::PRODUCTS), array_keys($history)) as $product) {
+            $rank = [count($history[$product]['years']), $history[$product]['seats']];
+            if ($best === null || $rank > $best[1]) {
+                $best = [$product, $rank];
+            }
+        }
+
+        return $best[0] ?? null;
+    }
+
+    /**
+     * What a person paid for their own registration in one of their fairs, in COP.
+     */
+    public function spent(Contact $contact, ContactEdition $edition): ?float
+    {
+        if ($edition->role !== ContactEdition::ROLE_ATTENDEE) {
+            return null;
+        }
+
+        $orders = $contact->registrationParticipants->filter(fn ($p) => $p->registration
+            && in_array($p->registration->status, Registration::PAID_STATUSES, true)
+            && (int) $p->registration->edition_year === (int) $edition->year);
+
+        if ($orders->isNotEmpty()) {
+            return (float) $orders->sum(fn ($p) => $p->activities->whereIn('status', RegistrationActivity::ACTIVE_STATUSES)->sum(fn ($a) => (float) $a->total));
+        }
+
+        foreach ($edition->details ?? [] as $column => $value) {
+            if (ImportFields::normalize((string) $column) === self::SPENT_COLUMN) {
+                return self::parseAmount((string) $value);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Pesos written in a spreadsheet: "175000", "$ 175.000", "1.061.000,00" or a sum left as a formula ("=230000+140000").
+     */
+    public static function parseAmount(string $value): ?float
+    {
+        $value = trim(ltrim(trim($value), '='));
+        if ($value === '' || ! preg_match('/^[\d\s.,+$]+$/', $value) || ! preg_match('/\d/', $value)) {
+            return null;
+        }
+
+        return (float) array_sum(array_map(function (string $part) {
+            // A trailing ".00" or ",5" is cents; any other separator groups thousands.
+            $part = preg_replace('/[.,]\d{1,2}$/', '', trim($part));
+
+            return (float) preg_replace('/\D/', '', $part);
+        }, explode('+', $value)));
+    }
+
+    /**
+     * Fairs and seats of each product a contact bought.
+     *
+     * @return array<string, array{years: array<int, true>, seats: int}>
+     */
+    private function history(Contact $contact): array
+    {
+        $history = [];
+        $add = function (string $product, int $year, int $seats) use (&$history) {
+            $history[$product] ??= ['years' => [], 'seats' => 0];
+            $history[$product]['years'][$year] = true;
+            $history[$product]['seats'] += $seats;
+        };
 
         foreach ($contact->editions as $edition) {
             if ($edition->role !== ContactEdition::ROLE_ATTENDEE) {
                 continue;
             }
+            $found = [];
+            $seats = ['salidas' => 0, 'talleres' => 0];
             foreach ($edition->details ?? [] as $column => $value) {
                 $column = ImportFields::normalize((string) $column);
                 $value = ImportFields::normalize((string) $value);
@@ -84,6 +175,13 @@ class ContactInsights
                         }
                     }
                 }
+                // Each day column holds the name of the outing or workshop taken that day.
+                if (isset(self::DAY_COLUMNS[$column]) && ! in_array($value, ['', 'no', '0'], true) && ! preg_match('/lanzamiento|concierto/', $value)) {
+                    $seats[self::DAY_COLUMNS[$column]]++;
+                }
+            }
+            foreach (array_keys($found) as $product) {
+                $add($product, (int) $edition->year, max(1, $seats[$product] ?? 1));
             }
         }
 
@@ -93,12 +191,12 @@ class ContactInsights
             }
             foreach ($participant->activities as $activity) {
                 if (in_array($activity->status, RegistrationActivity::ACTIVE_STATUSES, true) && isset(self::PLUGIN_TYPES[$activity->type])) {
-                    $found[self::PLUGIN_TYPES[$activity->type]] = true;
+                    $add(self::PLUGIN_TYPES[$activity->type], (int) $participant->registration->edition_year, 1);
                 }
             }
         }
 
-        return self::sortProducts(array_keys($found));
+        return $history;
     }
 
     public static function stars(int $sent, int $opened, int $clicked): ?int
@@ -160,8 +258,23 @@ class ContactInsights
             $contact->preferred_products = $products ?: null;
         }
 
+        // Someone who has not bought yet but whose interest staff wrote down: a single interest is the favorite.
+        $contact->favorite_product = $this->favorite($contact)
+            ?? (count($contact->preferred_products ?? []) === 1 ? $contact->preferred_products[0] : null);
+
+        $changed = false;
+        foreach ($contact->editions as $edition) {
+            $edition->spent = $this->spent($contact, $edition);
+            if ($edition->isDirty('spent')) {
+                $edition->timestamps = false;
+                $edition->save();
+                $edition->timestamps = true;
+                $changed = true;
+            }
+        }
+
         if (! $contact->isDirty()) {
-            return false;
+            return $changed;
         }
 
         // Derived values only: keep updated_at as the last time someone changed the person's data.

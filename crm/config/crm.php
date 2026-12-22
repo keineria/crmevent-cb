@@ -35,11 +35,13 @@ return [
     /*
      * Thursday each past fair started, for the reports of attendees imported from its registration master (their
      * outings and workshops are listed by weekday). A year not listed uses the first Thursday after its last registration.
+     * Campañas also counts from these dates ("30 días antes de la feria"); the dates saved in Campañas › Próxima feria win.
      */
     'fair_start_dates' => [
         2024 => '2024-02-15',
         2025 => '2025-02-13',
         2026 => '2026-02-12',
+        2027 => '2027-09-30',
     ],
 
     /*

@@ -3,9 +3,12 @@
 namespace App\Services\Campaigns;
 
 use App\Models\Contact;
+use App\Models\ContactEdition;
+use Carbon\CarbonInterface;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 use TijsVerkoyen\CssToInlineStyles\CssToInlineStyles;
 
@@ -16,6 +19,8 @@ use TijsVerkoyen\CssToInlineStyles\CssToInlineStyles;
  * In both formats it understands:
  * - Personal fields: {{nombre}}, {{apellido}}, {{nombre_completo}}, {{correo}}, {{ciudad}}, {{pais}}, {{organizacion}},
  *   with an optional fallback for empty values: {{nombre|amigo}}.
+ * - Fair fields: {{ferias}} (how many they attended), {{ultima_feria}}, {{servicio_favorito}}, and from the next fair's
+ *   dates {{anio_feria}}, {{fecha_feria}} and {{dias_para_la_feria}} (counted on the day the email goes out).
  * - Buttons, one per line: [[Texto del botón|https://enlace]]
  */
 class CampaignRenderer
@@ -28,7 +33,16 @@ class CampaignRenderer
         'ciudad' => 'Ciudad',
         'pais' => 'País',
         'organizacion' => 'Organización',
+        'ferias' => 'Número de ferias a las que fue',
+        'ultima_feria' => 'Última feria a la que fue',
+        'servicio_favorito' => 'Servicio favorito',
+        'anio_feria' => 'Año de la próxima feria',
+        'fecha_feria' => 'Fechas de la próxima feria',
+        'dias_para_la_feria' => 'Días que faltan para la feria',
     ];
+
+    /** Fields that need the contact's history or the fair dates; looked up only when the text uses one. */
+    private const EVENT_FIELDS = ['ferias', 'ultima_feria', 'servicio_favorito', 'anio_feria', 'fecha_feria', 'dias_para_la_feria'];
 
     public const FORMAT_MARKDOWN = 'markdown';
 
@@ -258,7 +272,41 @@ class CampaignRenderer
             'organizacion' => $contact->organization,
         ];
 
+        if (preg_match('/\{\{\s*('.implode('|', self::EVENT_FIELDS).')\b/', $text)) {
+            $values += $this->eventValues($contact);
+        }
+
         return $this->replace($text, $values, $escape);
+    }
+
+    /**
+     * @return array<string, string|null>
+     */
+    private function eventValues(Contact $contact): array
+    {
+        $fairs = app(FairCalendar::class);
+        $held = $contact->editions->where('role', ContactEdition::ROLE_ATTENDEE)->pluck('year')->unique()->filter(fn ($y) => $fairs->isHeld((int) $y));
+        $next = $fairs->next();
+
+        return [
+            'ferias' => $held->isEmpty() ? null : (string) $held->count(),
+            'ultima_feria' => $held->isEmpty() ? null : (string) $held->max(),
+            'servicio_favorito' => $contact->favorite_product ? Str::lower(Contact::PRODUCTS[$contact->favorite_product] ?? '') : null,
+            'anio_feria' => $next ? (string) $next['year'] : null,
+            'fecha_feria' => $next ? self::dateRange($next['start'], $next['end']) : null,
+            'dias_para_la_feria' => $next ? (string) max(0, (int) now(SendWindow::TIMEZONE)->startOfDay()->diffInDays($next['start'])) : null,
+        ];
+    }
+
+    /** "30 de septiembre al 3 de octubre de 2027", or "12 al 15 de febrero de 2026" within a month. */
+    public static function dateRange(CarbonInterface $start, CarbonInterface $end): string
+    {
+        $end = $end->locale('es');
+        if ($start->isSameDay($end)) {
+            return $end->translatedFormat('j \d\e F \d\e Y');
+        }
+
+        return $start->locale('es')->translatedFormat($start->isSameMonth($end) ? 'j' : 'j \d\e F').' al '.$end->translatedFormat('j \d\e F \d\e Y');
     }
 
     /**
@@ -299,6 +347,9 @@ class CampaignRenderer
             'organization' => null,
         ]);
         $contact->unsubscribe_token = 'vista-previa';
+        $contact->favorite_product = 'salidas';
+        $contact->setRelation('editions', new Collection(array_map(
+            fn (int $year) => new ContactEdition(['year' => $year, 'role' => ContactEdition::ROLE_ATTENDEE]), [2026, 2025, 2024])));
 
         return $contact;
     }

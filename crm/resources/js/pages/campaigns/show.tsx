@@ -5,10 +5,10 @@ import Stat from '@/components/stat';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
-import { dateTime, number } from '@/lib/format';
+import { dateTime, day, money, number } from '@/lib/format';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, Copy, Pause, Play, RotateCcw, Search, XCircle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, DoorClosed, MailQuestion, Pause, Play, RotateCcw, Search, XCircle } from 'lucide-react';
 import { FormEventHandler, useEffect, useState } from 'react';
 
 type RecipientStatus = 'pending' | 'queued' | 'sent' | 'failed' | 'skipped';
@@ -37,7 +37,13 @@ interface PageProps {
         started_at: string | null;
         finished_at: string | null;
         creator: string | null;
+        anchor: string | null;
+        /** Still adding people who enter the audience until this day. */
+        open_until: string | null;
+        /** Emails in line are waiting for the hours allowed for advertising. */
+        waiting_until: string | null;
     };
+    sales: { orders: number; people: number; total: number; days: number };
     stats: Required<CampaignStats>;
     links: { url: string; clicks: number; people: number }[];
     recipients: {
@@ -67,7 +73,7 @@ const selectClass =
     'border-input bg-background focus-visible:ring-ring flex h-10 w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden';
 
 export default function CampaignShow() {
-    const { campaign, stats, links, recipients, filters, pace, tracking, canEdit } = usePage<PageProps>().props;
+    const { campaign, stats, sales, links, recipients, filters, pace, tracking, canEdit } = usePage<PageProps>().props;
     const [q, setQ] = useState(filters.q ?? '');
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Campañas', href: '/campaigns' },
@@ -77,7 +83,7 @@ export default function CampaignShow() {
     // While it sends, refresh the numbers every 30 seconds.
     useEffect(() => {
         if (campaign.status !== 'sending') return;
-        const timer = setInterval(() => router.reload({ only: ['campaign', 'stats', 'recipients', 'links'] }), 30000);
+        const timer = setInterval(() => router.reload({ only: ['campaign', 'stats', 'sales', 'recipients', 'links'] }), 30000);
         return () => clearInterval(timer);
     }, [campaign.status]);
 
@@ -138,6 +144,21 @@ export default function CampaignShow() {
                                     Cancelar
                                 </Button>
                             )}
+                            {campaign.open_until && ['sending', 'paused'].includes(campaign.status) && (
+                                <Button
+                                    variant="outline"
+                                    onClick={() => action('finish', '¿Cerrar la campaña? Sale lo que está en espera y no se agregan más personas.')}
+                                >
+                                    <DoorClosed aria-hidden />
+                                    No agregar más
+                                </Button>
+                            )}
+                            {tracking.opens && campaign.status === 'sent' && stats.sent > stats.opened && (
+                                <Button variant="outline" onClick={() => router.post(`/campaigns/${campaign.id}/follow-up`, { accion: 'no_abrio' })}>
+                                    <MailQuestion aria-hidden />
+                                    Escribir a quienes no abrieron
+                                </Button>
+                            )}
                             {campaign.status === 'scheduled' && (
                                 <Button variant="outline" asChild>
                                     <Link href={`/campaigns/${campaign.id}/edit`}>Editar</Link>
@@ -158,10 +179,18 @@ export default function CampaignShow() {
                     {campaign.scheduled_at && campaign.status === 'scheduled' && (
                         <span>Sale el {dateTime.format(new Date(campaign.scheduled_at))}</span>
                     )}
+                    {campaign.anchor && campaign.status === 'scheduled' && <span>{campaign.anchor}</span>}
+                    {campaign.open_until && <span>Abierta: agrega a quien cumpla los filtros hasta el {day(campaign.open_until)}</span>}
                     {campaign.started_at && <span>Empezó: {dateTime.format(new Date(campaign.started_at))}</span>}
                     {campaign.finished_at && <span>Terminó: {dateTime.format(new Date(campaign.finished_at))}</span>}
                     {campaign.creator && <span>Creada por {campaign.creator}</span>}
                 </div>
+
+                {campaign.waiting_until && (
+                    <p className="text-warning text-sm">
+                        En espera por el horario permitido para publicidad. Sigue el {dateTime.format(new Date(campaign.waiting_until))}.
+                    </p>
+                )}
 
                 {stats.recipients > 0 && (
                     <div className="grid gap-2">
@@ -208,6 +237,24 @@ export default function CampaignShow() {
                     Aperturas y clics son personas únicas sobre los enviados. Las aperturas son aproximadas: Apple Mail las marca solas y otros
                     programas bloquean las imágenes.
                 </p>
+
+                {stats.sent > 0 && (
+                    <section aria-labelledby="sales-title" className="rounded-xl border p-4">
+                        <h2 id="sales-title" className="text-sm font-medium">
+                            Compras después del correo
+                        </h2>
+                        <p className="mt-1 text-lg font-semibold tabular-nums">
+                            {sales.orders === 0
+                                ? 'Ninguna todavía'
+                                : `${money.format(sales.total)} en ${number.format(sales.orders)} ${sales.orders === 1 ? 'pedido' : 'pedidos'}`}
+                        </p>
+                        <p className="text-muted-foreground text-xs">
+                            {sales.orders > 0 &&
+                                `${number.format(sales.people)} de ${number.format(stats.sent)} personas (${percent(sales.people, stats.sent)}). `}
+                            Pedidos pagados del plugin en los {sales.days} días siguientes a recibirlo. No prueba que compraran por el correo.
+                        </p>
+                    </section>
+                )}
 
                 {links.length > 0 && (
                     <section aria-labelledby="links-title" className="grid gap-2">
