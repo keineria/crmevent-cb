@@ -371,8 +371,6 @@ final class EVR_CRM_Bridge_Writer {
 		foreach ( array( 'full_name', 'document_type', 'document_number', 'email', 'whatsapp', 'shirt_size', 'meal_type', 'allergies', 'entity' ) as $key ) {
 			$input[ $key ] = isset( $params[ $key ] ) && is_scalar( $params[ $key ] ) ? (string) $params[ $key ] : '';
 		}
-		// EVR 0.2.83+ refuses desk registrations unless the desk confirms the person authorized their data processing.
-		$input['data_consent'] = empty( $params['data_consent'] ) ? '' : '1';
 		$input['activity_ids'] = isset( $params['activity_ids'] ) && is_array( $params['activity_ids'] ) ? array_map( 'strval', $params['activity_ids'] ) : array();
 
 		return $input;
