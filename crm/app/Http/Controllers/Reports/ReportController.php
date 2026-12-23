@@ -8,7 +8,9 @@ use App\Models\CheckIn;
 use App\Models\PluginConnection;
 use App\Models\RegistrationParticipant;
 use App\Services\Reports\EditionReport;
+use App\Services\Reports\SalesComparison;
 use App\Services\Surveys\SurveyResults;
+use App\Support\Roles;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -42,6 +44,14 @@ class ReportController extends Controller
             'surveys' => app(SurveyResults::class)->edition($report->year)['totals'],
             'today' => now(CheckIn::TIMEZONE)->toDateString(),
             'lastSync' => PluginConnection::query()->first()?->last_synced_at?->toIso8601String(),
+        ]);
+    }
+
+    /** Registrations and sales of this fair against past ones at the same point. */
+    public function comparison(Request $request, SalesComparison $comparison): Response
+    {
+        return Inertia::render('reports/comparison', [
+            'editions' => $comparison->editions($request->user()->hasAnyRole(Roles::FINANCE_VIEWERS)),
         ]);
     }
 
