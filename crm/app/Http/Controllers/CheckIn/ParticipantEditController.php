@@ -127,7 +127,11 @@ class ParticipantEditController extends Controller
             'activity_ids.*' => ['integer', 'min:1'],
             'entity' => ['required', 'string', 'max:191'],
             'free' => ['boolean'],
-        ], ['entity.required' => 'Escribe la ENTIDAD; el plugin la pide para cada registro.']);
+            'data_consent' => ['accepted'],
+        ], [
+            'entity.required' => 'Escribe la ENTIDAD; el plugin la pide para cada registro.',
+            'data_consent.accepted' => 'Confirma que la persona autorizó el tratamiento de sus datos personales.',
+        ]);
 
         $document = strtolower((string) $participant->document_type);
         abort_unless(array_key_exists($document, ParticipantRecord::DOCUMENT_TYPES) && filled($participant->document_number), 422,
@@ -145,6 +149,7 @@ class ParticipantEditController extends Controller
             'entity' => $data['entity'],
             'activity_ids' => array_values(array_unique(array_map('intval', $data['activity_ids']))),
             'free' => (bool) ($data['free'] ?? false),
+            'data_consent' => true,
         ];
     }
 

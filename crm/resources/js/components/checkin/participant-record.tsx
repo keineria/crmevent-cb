@@ -462,6 +462,7 @@ function AddActivitiesDialog({ record, onClose }: { record: ParticipantRecord; o
     const [ids, setIds] = useState<number[]>([]);
     const [entity, setEntity] = useState(record.entity ?? '');
     const [free, setFree] = useState(false);
+    const [consent, setConsent] = useState(false);
     const [preview, setPreview] = useState<Preview | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
@@ -469,7 +470,7 @@ function AddActivitiesDialog({ record, onClose }: { record: ParticipantRecord; o
     // Any change in the selection invalidates the reviewed total.
     useEffect(() => setPreview(null), [ids, free, entity]);
 
-    const body = { activity_ids: ids, entity, free };
+    const body = { activity_ids: ids, entity, free, data_consent: consent };
 
     const review = () => {
         setBusy(true);
@@ -529,6 +530,10 @@ function AddActivitiesDialog({ record, onClose }: { record: ParticipantRecord; o
                     <Checkbox checked={free} onCheckedChange={(v) => setFree(v === true)} />
                     Inscribir sin costo (usa el código reservado de la mesa)
                 </label>
+                <label className="flex items-start gap-3 text-sm">
+                    <Checkbox className="mt-0.5" checked={consent} onCheckedChange={(v) => setConsent(v === true)} />
+                    La persona autorizó el tratamiento de sus datos personales, incluidas las alergias
+                </label>
 
                 {problem && <p className="text-destructive text-sm">{problem}</p>}
 
@@ -565,7 +570,7 @@ function AddActivitiesDialog({ record, onClose }: { record: ParticipantRecord; o
                                 : `Confirmar: cobré ${money.format(Number(preview.total))}`}
                         </Button>
                     ) : (
-                        <Button disabled={busy || ids.length === 0 || !entity.trim()} onClick={review}>
+                        <Button disabled={busy || ids.length === 0 || !entity.trim() || !consent} onClick={review}>
                             {busy && <LoaderCircle className="animate-spin" aria-hidden />}
                             Revisar valor
                         </Button>
