@@ -21,6 +21,14 @@ use Illuminate\Support\Str;
 class ParticipantPortal
 {
     /** Session key holding the document last looked up. */
+    private const DOCUMENTS_EN = [
+        'cc' => 'Colombian ID',
+        'ti' => 'Identity card',
+        'ce' => 'Foreigner ID',
+        'passport' => 'Passport',
+        'other' => 'Document',
+    ];
+
     public const SESSION_KEY = 'portal_document';
 
     public function __construct(private ParticipantSchedule $schedule, private CalendarFeed $calendar) {}
@@ -64,7 +72,9 @@ class ParticipantPortal
         $latest = $rows->first();
         $active = $rows->flatMap(fn (RegistrationParticipant $p) => $p->activities)
             ->filter(fn (RegistrationActivity $a) => in_array($a->status, RegistrationActivity::ACTIVE_STATUSES, true));
-        $details = config('crm.wallet.event_name').'. Presenta tu código QR en el ingreso.';
+        $english = app()->getLocale() === 'en';
+        $details = config('crm.wallet.event_name').($english ? '. Show your QR code at the entrance.' : '. Presenta tu código QR en el ingreso.');
+        $documents = $english ? self::DOCUMENTS_EN : ParticipantRecord::DOCUMENT_TYPES;
         $google = $this->schedule->entries($active)->mapWithKeys(fn (array $e) => [$e['id'] => $this->calendar->googleLink($e, $details)]);
         $feed = PassLinks::calendar($latest);
 
@@ -84,7 +94,7 @@ class ParticipantPortal
         return [
             'key' => $latest->evr_participant_id > 0 ? "p{$latest->evr_participant_id}" : "r{$latest->id}",
             'name' => $latest->full_name,
-            'document' => trim((ParticipantRecord::DOCUMENT_TYPES[strtolower((string) $latest->document_type)] ?? $latest->document_type).' '.self::maskDocument($latest->document_number)),
+            'document' => trim(($documents[strtolower((string) $latest->document_type)] ?? $latest->document_type).' '.self::maskDocument($latest->document_number)),
             'email' => self::maskEmail($latest->email ?: ($latest->registration->billing['email'] ?? null)),
             'entity' => $rows->pluck('entity')->filter()->first(),
             'shirt_size' => $latest->shirt_size,

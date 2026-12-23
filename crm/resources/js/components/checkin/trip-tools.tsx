@@ -153,9 +153,10 @@ function GuideDialog({ trip, guide, onClose }: { trip: Trip; guide: GuideLink | 
                             </Button>
                             <p className="text-muted-foreground text-sm">
                                 {guide.last_opened_at
-                                    ? `Abierta por última vez: ${dateTime.format(new Date(guide.last_opened_at))}.`
-                                    : 'Aún no la han abierto.'}{' '}
-                                Deja de funcionar el {dateTime.format(new Date(guide.expires_at))}.
+                                    ? `La abrieron por última vez: ${dateTime.format(new Date(guide.last_opened_at))}`
+                                    : 'Aún no la han abierto.'}
+                                <br />
+                                Deja de funcionar: {dateTime.format(new Date(guide.expires_at))}
                             </p>
                             <Button
                                 variant="ghost"

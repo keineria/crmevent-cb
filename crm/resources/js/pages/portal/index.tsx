@@ -6,11 +6,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { day } from '@/lib/format';
+import { PORTAL_TEXTS, portalDates, type Lang } from '@/lib/portal-texts';
 import { cn } from '@/lib/utils';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { CalendarDays, CalendarPlus, Download, ListChecks, LoaderCircle, Search } from 'lucide-react';
-import { FormEventHandler, useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarDays, CalendarPlus, Download, Languages, ListChecks, LoaderCircle, Search } from 'lucide-react';
+import { createContext, FormEventHandler, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 interface PortalActivity {
     id: number;
@@ -40,6 +40,7 @@ interface Person {
 type Challenge = { type: 'turnstile'; site_key: string } | { type: 'sum'; question: string };
 
 interface Props {
+    lang: Lang;
     people: Person[];
     challenge: Challenge | null;
     helpEmail: string | null;
@@ -62,8 +63,6 @@ declare global {
     }
 }
 
-const TYPE_LABELS: Record<string, string> = { conference: 'Conferencia', birding: 'Salida de pajareo', workshop: 'Taller', other: 'Otra actividad' };
-const MEAL_LABELS: Record<string, string> = { traditional: 'Tradicional', vegetarian: 'Vegetariana', vegan: 'Vegana' };
 const TYPE_DOT: Record<string, string> = { conference: 'bg-primary', birding: 'bg-cta', workshop: 'bg-success', other: 'bg-muted-foreground' };
 
 function utcDate(value: string): Date {
@@ -71,47 +70,64 @@ function utcDate(value: string): Date {
     return new Date(Date.UTC(y, m - 1, d));
 }
 
-const weekday = new Intl.DateTimeFormat('es-CO', { weekday: 'short', timeZone: 'UTC' });
-const longDay = new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date());
 
-export default function Portal({ people, challenge, helpEmail }: Props) {
+const LangContext = createContext<Lang>('es');
+
+function usePortal() {
+    const lang = useContext(LangContext);
+    return useMemo(() => ({ lang, t: PORTAL_TEXTS[lang], dates: portalDates(lang) }), [lang]);
+}
+
+export default function Portal({ lang, people, challenge, helpEmail }: Props) {
     const { flash } = usePage<Flash>().props;
+    const t = PORTAL_TEXTS[lang];
+    const other = lang === 'es' ? 'en' : 'es';
 
     return (
-        <div className="bg-background min-h-svh">
-            <Head title="Inscritos" />
-            <header className="border-b">
-                <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
-                    <div className="flex items-center gap-2">
-                        <LoginLogo className="size-7" imageClassName="h-9 max-w-[160px]" />
-                        <div className="leading-tight">
-                            <p className="font-semibold">Colombia Birdfair</p>
-                            <p className="text-muted-foreground text-xs">Inscritos</p>
+        <LangContext.Provider value={lang}>
+            <div className="bg-background min-h-svh">
+                <Head title={t.title} />
+                <header className="border-b">
+                    <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
+                        <div className="flex items-center gap-2">
+                            <LoginLogo className="size-7" imageClassName="h-9 max-w-[160px]" />
+                            <div className="leading-tight">
+                                <p className="font-semibold">Colombia Birdfair</p>
+                                <p className="text-muted-foreground text-xs">{t.title}</p>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-1">
+                            {people.length > 0 && (
+                                <Button variant="ghost" size="sm" onClick={() => router.post('/inscritos/salir')}>
+                                    <Search className="size-4" /> {t.other}
+                                </Button>
+                            )}
+                            <Button variant="outline" size="sm" asChild>
+                                <a href={`/inscritos?idioma=${other}`} lang={other} hrefLang={other}>
+                                    <Languages className="size-4" aria-hidden /> {t.switchTo}
+                                </a>
+                            </Button>
                         </div>
                     </div>
-                    {people.length > 0 && (
-                        <Button variant="ghost" size="sm" onClick={() => router.post('/inscritos/salir')}>
-                            <Search className="size-4" /> Otra consulta
-                        </Button>
+                </header>
+
+                <main className="mx-auto max-w-3xl space-y-4 px-4 py-6">
+                    {flash.error && (
+                        <Alert variant="destructive">
+                            <AlertDescription>{flash.error}</AlertDescription>
+                        </Alert>
                     )}
-                </div>
-            </header>
 
-            <main className="mx-auto max-w-3xl space-y-4 px-4 py-6">
-                {flash.error && (
-                    <Alert variant="destructive">
-                        <AlertDescription>{flash.error}</AlertDescription>
-                    </Alert>
-                )}
-
-                {people.length > 0 ? <Registered people={people} helpEmail={helpEmail} /> : challenge && <Lookup challenge={challenge} />}
-            </main>
-        </div>
+                    {people.length > 0 ? <Registered people={people} helpEmail={helpEmail} /> : challenge && <Lookup challenge={challenge} />}
+                </main>
+            </div>
+        </LangContext.Provider>
     );
 }
 
 function Lookup({ challenge }: { challenge: Challenge }) {
+    const { t } = usePortal();
     const { data, setData, post, processing, errors } = useForm({ document: '', human: '', website: '' });
 
     const submit: FormEventHandler = (e) => {
@@ -122,12 +138,12 @@ function Lookup({ challenge }: { challenge: Challenge }) {
     return (
         <section className="mx-auto max-w-sm space-y-6 pt-6">
             <div className="space-y-2 text-center">
-                <h1 className="text-2xl font-semibold">Consulta tu inscripción</h1>
-                <p className="text-muted-foreground text-sm">Escribe tu número de documento para ver tus actividades y tu calendario en la feria.</p>
+                <h1 className="text-2xl font-semibold">{t.lookup.title}</h1>
+                <p className="text-muted-foreground text-sm">{t.lookup.intro}</p>
             </div>
             <form onSubmit={submit} className="space-y-4">
                 <div className="space-y-2">
-                    <Label htmlFor="document">Número de documento</Label>
+                    <Label htmlFor="document">{t.lookup.document}</Label>
                     <Input
                         id="document"
                         inputMode="text"
@@ -135,7 +151,7 @@ function Lookup({ challenge }: { challenge: Challenge }) {
                         required
                         value={data.document}
                         onChange={(e) => setData('document', e.target.value)}
-                        placeholder="Sin puntos ni espacios"
+                        placeholder={t.lookup.placeholder}
                     />
                     <InputError message={errors.document} />
                 </div>
@@ -171,7 +187,7 @@ function Lookup({ challenge }: { challenge: Challenge }) {
 
                 <Button type="submit" className="w-full" disabled={processing || !data.human}>
                     {processing ? <LoaderCircle className="size-4 animate-spin" /> : <Search className="size-4" />}
-                    Consultar
+                    {t.lookup.submit}
                 </Button>
             </form>
         </section>
@@ -179,6 +195,7 @@ function Lookup({ challenge }: { challenge: Challenge }) {
 }
 
 function Turnstile({ siteKey, onToken }: { siteKey: string; onToken: (token: string) => void }) {
+    const { lang } = usePortal();
     const box = useRef<HTMLDivElement>(null);
     const callback = useRef(onToken);
     callback.current = onToken;
@@ -189,7 +206,7 @@ function Turnstile({ siteKey, onToken }: { siteKey: string; onToken: (token: str
             if (box.current && window.turnstile && !id) {
                 id = window.turnstile.render(box.current, {
                     sitekey: siteKey,
-                    language: 'es',
+                    language: lang,
                     callback: (t) => callback.current(t),
                     'expired-callback': () => callback.current(''),
                 });
@@ -211,19 +228,20 @@ function Turnstile({ siteKey, onToken }: { siteKey: string; onToken: (token: str
             script?.removeEventListener('load', mount);
             if (id) window.turnstile?.remove(id);
         };
-    }, [siteKey]);
+    }, [siteKey, lang]);
 
     return <div ref={box} className="flex justify-center" />;
 }
 
 function Registered({ people, helpEmail }: { people: Person[]; helpEmail: string | null }) {
+    const { t } = usePortal();
     const [key, setKey] = useState(people[0].key);
     const person = people.find((p) => p.key === key) ?? people[0];
 
     return (
         <div className="space-y-4">
             {people.length > 1 && (
-                <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Personas con este documento">
+                <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label={t.people}>
                     {people.map((p) => (
                         <Button
                             key={p.key}
@@ -243,10 +261,10 @@ function Registered({ people, helpEmail }: { people: Person[]; helpEmail: string
             <Tabs defaultValue="inscripcion">
                 <TabsList className="grid w-full grid-cols-2">
                     <TabsTrigger value="inscripcion">
-                        <ListChecks className="mr-1.5 size-4" /> Mi inscripción
+                        <ListChecks className="mr-1.5 size-4" /> {t.tabs.registration}
                     </TabsTrigger>
                     <TabsTrigger value="calendario">
-                        <CalendarDays className="mr-1.5 size-4" /> Calendario
+                        <CalendarDays className="mr-1.5 size-4" /> {t.tabs.calendar}
                     </TabsTrigger>
                 </TabsList>
                 <TabsContent value="inscripcion" className="mt-4">
@@ -261,18 +279,19 @@ function Registered({ people, helpEmail }: { people: Person[]; helpEmail: string
 }
 
 function Registration({ person, helpEmail }: { person: Person; helpEmail: string | null }) {
+    const { t, dates } = usePortal();
     const details: [string, string | null][] = [
-        ['Documento', person.document],
-        ['Entidad', person.entity],
-        ['Camiseta', person.shirt_size],
-        ['Alimentación', person.meal_type ? (MEAL_LABELS[person.meal_type] ?? person.meal_type) : null],
-        [person.orders.length === 1 ? 'Pedido' : 'Pedidos', person.orders.map((o) => `#${o}`).join(', ')],
+        [t.details.document, person.document],
+        [t.details.entity, person.entity],
+        [t.details.shirt, person.shirt_size],
+        [t.details.meal, person.meal_type ? (t.meals[person.meal_type] ?? person.meal_type) : null],
+        [person.orders.length === 1 ? t.details.order : t.details.orders, person.orders.map((o) => `#${o}`).join(', ')],
     ];
 
     return (
         <div className="space-y-4">
             <section className="rounded-xl border px-4 py-4">
-                <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">Inscripción pagada</p>
+                <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">{t.paid}</p>
                 <h1 className="text-xl font-semibold">{person.name}</h1>
                 <dl className="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                     {details
@@ -285,18 +304,14 @@ function Registration({ person, helpEmail }: { person: Person; helpEmail: string
                         ))}
                 </dl>
                 <p className="text-muted-foreground mt-3 text-sm">
-                    {person.qr_sent && person.email
-                        ? `Tu código QR de ingreso se envió a ${person.email}.`
-                        : person.email
-                          ? `Tu código QR de ingreso llegará a ${person.email} antes de la feria.`
-                          : 'En la entrada también puedes dar tu número de documento.'}
+                    {person.qr_sent && person.email ? t.qrSent(person.email) : person.email ? t.qrSoon(person.email) : t.noEmail}
                 </p>
             </section>
 
             <section className="rounded-xl border">
-                <h2 className="border-b px-4 py-3 font-semibold">Mis actividades</h2>
+                <h2 className="border-b px-4 py-3 font-semibold">{t.mine}</h2>
                 {person.activities.length === 0 ? (
-                    <p className="text-muted-foreground px-4 py-6 text-sm">No tienes actividades activas.</p>
+                    <p className="text-muted-foreground px-4 py-6 text-sm">{t.noActivities}</p>
                 ) : (
                     <ul className="divide-y">
                         {person.activities.map((a) => (
@@ -304,12 +319,14 @@ function Registration({ person, helpEmail }: { person: Person; helpEmail: string
                                 <div className="min-w-0">
                                     <p className="font-medium">{a.name}</p>
                                     <p className="text-muted-foreground text-sm">
-                                        {[TYPE_LABELS[a.type ?? ''] ?? a.type, a.date ? day(a.date) : null, a.start_time].filter(Boolean).join(' · ')}
+                                        {[t.types[a.type ?? ''] ?? a.type, a.date ? dates.short.format(utcDate(a.date)) : null, a.start_time]
+                                            .filter(Boolean)
+                                            .join(' · ')}
                                     </p>
                                 </div>
                                 {a.checked_in && (
                                     <Badge className="bg-success/15 text-success border-success/30" variant="outline">
-                                        Ingresaste
+                                        {t.arrived}
                                     </Badge>
                                 )}
                             </li>
@@ -317,17 +334,17 @@ function Registration({ person, helpEmail }: { person: Person; helpEmail: string
                     </ul>
                 )}
                 <p className="text-muted-foreground border-t px-4 py-3 text-xs">
-                    ¿Ves algo incorrecto?{' '}
+                    {t.wrong}{' '}
                     {helpEmail ? (
                         <>
-                            Escríbenos a{' '}
+                            {t.writeTo}{' '}
                             <a className="text-primary underline" href={`mailto:${helpEmail}`}>
                                 {helpEmail}
                             </a>
                             .
                         </>
                     ) : (
-                        'Comunícate con el equipo de registro.'
+                        t.contactTeam
                     )}
                 </p>
             </section>
@@ -336,19 +353,20 @@ function Registration({ person, helpEmail }: { person: Person; helpEmail: string
 }
 
 function Calendar({ person }: { person: Person }) {
+    const { t, dates } = usePortal();
     const days = person.days;
     const [selected, setSelected] = useState(() => (days.includes(today) ? today : (days[0] ?? null)));
     const items = useMemo(() => person.activities.filter((a) => a.date === selected), [person, selected]);
 
     if (!days.length || !selected) {
-        return <p className="text-muted-foreground rounded-xl border px-4 py-6 text-sm">Aún no tienes actividades con fecha.</p>;
+        return <p className="text-muted-foreground rounded-xl border px-4 py-6 text-sm">{t.noDated}</p>;
     }
 
     return (
         <section className="space-y-4">
             <AddToCalendar calendar={person.calendar} />
 
-            <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Días de la feria">
+            <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label={t.days}>
                 {days.map((d) => {
                     const has = person.activities.some((a) => a.date === d);
                     const active = d === selected;
@@ -358,7 +376,7 @@ function Calendar({ person }: { person: Person }) {
                             type="button"
                             role="tab"
                             aria-selected={active}
-                            aria-label={longDay.format(utcDate(d))}
+                            aria-label={dates.long.format(utcDate(d))}
                             onClick={() => setSelected(d)}
                             className={cn(
                                 'flex min-w-14 shrink-0 flex-col items-center rounded-xl border px-3 py-2 transition-colors',
@@ -366,7 +384,7 @@ function Calendar({ person }: { person: Person }) {
                                 !has && !active && 'text-muted-foreground',
                             )}
                         >
-                            <span className="text-[11px] font-medium uppercase">{weekday.format(utcDate(d)).replace('.', '')}</span>
+                            <span className="text-[11px] font-medium uppercase">{dates.weekday.format(utcDate(d)).replace('.', '')}</span>
                             <span className="text-lg leading-tight font-bold">{utcDate(d).getUTCDate()}</span>
                             <span
                                 className={cn(
@@ -379,32 +397,27 @@ function Calendar({ person }: { person: Person }) {
                 })}
             </div>
 
-            <h2 className="font-semibold first-letter:uppercase">{longDay.format(utcDate(selected))}</h2>
+            <h2 className="font-semibold first-letter:uppercase">{dates.long.format(utcDate(selected))}</h2>
 
             {items.length === 0 ? (
-                <p className="text-muted-foreground rounded-xl border px-4 py-6 text-sm">No tienes actividades este día.</p>
+                <p className="text-muted-foreground rounded-xl border px-4 py-6 text-sm">{t.noneThisDay}</p>
             ) : (
                 <ol className="space-y-2">
                     {items.map((a) => (
                         <li key={a.id} className="flex items-stretch gap-3 rounded-xl border p-3">
-                            <p className="w-16 shrink-0 text-center text-sm font-semibold tabular-nums">{a.start_time ?? 'Todo el día'}</p>
+                            <p className="w-16 shrink-0 text-center text-sm font-semibold tabular-nums">{a.start_time ?? t.allDay}</p>
                             <div className="bg-border w-px" />
                             <div className="min-w-0 flex-1">
                                 <p className="font-medium">{a.name}</p>
                                 <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
                                     <span className={cn('size-2 rounded-full', TYPE_DOT[a.type ?? ''] ?? 'bg-muted-foreground')} />
-                                    {TYPE_LABELS[a.type ?? ''] ?? a.type}
-                                    {a.checked_in ? ' · Ingresaste' : ''}
+                                    {t.types[a.type ?? ''] ?? a.type}
+                                    {a.checked_in ? ` · ${t.arrived}` : ''}
                                 </p>
                             </div>
                             {a.google_calendar && (
-                                <Button asChild variant="ghost" size="icon" className="shrink-0 self-center" title="Agregar a Google Calendar">
-                                    <a
-                                        href={a.google_calendar}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        aria-label={`Agregar ${a.name ?? 'actividad'} a Google Calendar`}
-                                    >
+                                <Button asChild variant="ghost" size="icon" className="shrink-0 self-center" title={t.add}>
+                                    <a href={a.google_calendar} target="_blank" rel="noopener noreferrer" aria-label={t.addOne(a.name ?? t.activity)}>
                                         <CalendarPlus className="size-4" />
                                     </a>
                                 </Button>
@@ -418,9 +431,10 @@ function Calendar({ person }: { person: Person }) {
 }
 
 function AddToCalendar({ calendar }: { calendar: Person['calendar'] }) {
+    const { t } = usePortal();
     return (
         <div className="bg-muted/40 space-y-2 rounded-xl border px-4 py-3">
-            <p className="text-sm font-medium">Lleva tus actividades a tu calendario</p>
+            <p className="text-sm font-medium">{t.calendarTitle}</p>
             <div className="flex flex-wrap gap-2">
                 <Button asChild size="sm">
                     <a href={calendar.google} target="_blank" rel="noopener noreferrer">
@@ -429,13 +443,11 @@ function AddToCalendar({ calendar }: { calendar: Person['calendar'] }) {
                 </Button>
                 <Button asChild size="sm" variant="outline">
                     <a href={calendar.ics}>
-                        <Download className="size-4" /> iPhone, Outlook y otros (.ics)
+                        <Download className="size-4" /> {t.ics}
                     </a>
                 </Button>
             </div>
-            <p className="text-muted-foreground text-xs">
-                Si cambia una actividad, Google Calendar se actualiza solo (puede tardar unas horas). Con el archivo .ics, descárgalo de nuevo.
-            </p>
+            <p className="text-muted-foreground text-xs">{t.calendarNote}</p>
         </div>
     );
 }

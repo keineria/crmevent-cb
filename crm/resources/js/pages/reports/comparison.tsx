@@ -91,7 +91,7 @@ export default function Comparison() {
     const noun = measure === 'money' ? 'vendidos' : 'inscritos';
 
     const last = past[0];
-    const lastThen = last && now !== null ? (valueAt(last, now) ?? 0) : null;
+    const lastThen = last && now !== null ? valueAt(last, now) : null;
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -138,6 +138,9 @@ export default function Comparison() {
                                 <p className="mt-1 text-2xl font-semibold tabular-nums">
                                     {show(today, measure)} <span className="text-muted-foreground text-base font-normal">{noun}</span>
                                 </p>
+                                {last && lastThen === null && (
+                                    <p className="mt-1 text-sm">La feria {last.year} aún no había abierto la venta a esta altura.</p>
+                                )}
                                 {last && lastThen !== null && (
                                     <p className="mt-1 flex items-center gap-2 text-sm">
                                         {today >= lastThen ? (

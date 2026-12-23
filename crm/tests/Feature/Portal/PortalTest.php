@@ -22,6 +22,8 @@ class PortalTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // The test client says it speaks English; most visitors don't.
+        $this->withHeader('Accept-Language', 'es-CO,es;q=0.9');
 
         // Ana bought twice: conferences in one order, an outing in another.
         $first = Registration::create(['wc_order_id' => 501, 'number' => '501', 'status' => 'completed', 'currency' => 'COP', 'total' => 180000,
@@ -145,5 +147,24 @@ class PortalTest extends TestCase
         $this->from('/inscritos')->post('/inscritos/consultar', ['document' => '1020304050', 'human' => 'token'])->assertRedirect('/inscritos');
 
         Http::assertSent(fn (Request $r) => $r['secret'] === 'secret' && $r['response'] === 'token');
+    }
+
+    public function test_english_devices_see_it_in_english_and_anyone_can_switch(): void
+    {
+        $this->get('/inscritos')->assertSee('lang="es"', false)->assertInertia(fn (Assert $page) => $page->where('lang', 'es'));
+
+        $this->withHeader('Accept-Language', 'en-US,en;q=0.9,es;q=0.5');
+        $this->get('/inscritos')->assertSee('lang="en"', false)->assertInertia(fn (Assert $page) => $page
+            ->where('lang', 'en')
+            ->where('challenge.question', fn (string $q) => str_starts_with($q, 'What is')));
+        $this->lookup('99999999')->assertSessionHas('error', fn (string $e) => str_contains($e, 'paid registration'));
+        $this->lookup('1020304050', '1')->assertSessionHasErrors(['human' => 'The verification is not correct. Try again.']);
+        $this->lookup('1020304050')->assertRedirect('/inscritos');
+        $this->get('/inscritos')->assertInertia(fn (Assert $page) => $page->where('people.0.document', 'Colombian ID ••••4050'));
+
+        // The choice wins over the device, and is remembered.
+        $this->get('/inscritos?idioma=es')->assertRedirect('/inscritos')->assertCookie('idioma', 'es');
+        $this->withCookie('idioma', 'es')->get('/inscritos')->assertInertia(fn (Assert $page) => $page->where('lang', 'es'));
+        $this->get('/inscritos?idioma=fr')->assertOk();
     }
 }

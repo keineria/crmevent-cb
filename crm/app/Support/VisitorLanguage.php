@@ -22,12 +22,9 @@ final class VisitorLanguage
             }
         }
 
-        // No header at all (link previews, old browsers): Spanish, most of the fair's public.
-        $languages = $request->getLanguages();
-        if ($languages === []) {
-            return 'es';
-        }
+        // No header at all (link previews, old browsers): Spanish, like most of the fair's public.
+        $first = strtolower($request->getLanguages()[0] ?? 'es');
 
-        return $request->getPreferredLanguage(['es', 'en']) === 'es' && str_starts_with(strtolower($languages[0]), 'es') ? 'es' : 'en';
+        return str_starts_with($first, 'es') ? 'es' : 'en';
     }
 }

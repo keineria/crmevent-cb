@@ -36,7 +36,7 @@ class HumanCheck
             $request->session()->put(self::SESSION_KEY, $pair);
         }
 
-        return ['type' => 'sum', 'question' => "¿Cuánto es {$pair[0]} + {$pair[1]}?"];
+        return ['type' => 'sum', 'question' => app()->getLocale() === 'en' ? "What is {$pair[0]} + {$pair[1]}?" : "¿Cuánto es {$pair[0]} + {$pair[1]}?"];
     }
 
     /**
