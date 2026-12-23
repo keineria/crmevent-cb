@@ -7,6 +7,7 @@ use App\Http\Requests\Settings\MailSettingRequest;
 use App\Models\AuditLog;
 use App\Models\MailSetting;
 use App\Services\Mail\DomainDnsChecker;
+use App\Services\Mail\MailEvents;
 use App\Services\Mail\MailSettingTester;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,7 +26,7 @@ class MailSettingsController extends Controller
 
         return Inertia::render('settings/mail', [
             'settings' => $settings,
-            'webhookUrl' => url('/api/v1/webhooks/mail'),
+            'webhookUrl' => MailEvents::url(),
         ]);
     }
 

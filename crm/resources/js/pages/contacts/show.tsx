@@ -39,6 +39,8 @@ interface ContactData {
     consent_source: string | null;
     consent_at: string | null;
     unsubscribed_at: string | null;
+    bounced_at: string | null;
+    bounce_reason: string | null;
     created_at: string;
 }
 
@@ -162,6 +164,12 @@ export default function ContactShow() {
                                 <p className="text-muted-foreground mt-1 text-xs">
                                     {contact.consent_source}
                                     {contact.consent_at && ` · ${dateTime.format(new Date(contact.consent_at))}`}
+                                </p>
+                            )}
+                            {contact.bounced_at && (
+                                <p className="text-destructive mt-1 text-xs">
+                                    El correo rebotó el {dateTime.format(new Date(contact.bounced_at))} y no recibe campañas. Corrígelo para volver a
+                                    escribirle.{contact.bounce_reason ? ` Motivo: ${contact.bounce_reason}` : ''}
                                 </p>
                             )}
                             {contact.unsubscribed_at && (

@@ -170,7 +170,7 @@ class CertificateController extends Controller
                 'queued' => $rows->where('queued', true)->count(),
                 'sent' => $rows->whereNotNull('sent_at')->count(),
                 'failed' => $rows->whereNotNull('failed_at')->whereNull('sent_at')->count(),
-                'per_hour' => (int) config('crm.certificate_emails_per_hour'),
+                'per_hour' => MailSetting::transactionalPerHour('certificate_emails_per_hour'),
             ],
             'mailReady' => (bool) MailSetting::where('profile', MailSetting::PROFILE_TRANSACTIONAL)->first()?->isActive(),
             'isPast' => $certificate->activity_date === null || $certificate->activity_date->lte(now('America/Bogota')->startOfDay()),
@@ -240,7 +240,7 @@ class CertificateController extends Controller
             return back()->with('error', 'Primero configura y verifica el correo transaccional en Configuración › Correo de envíos.');
         }
 
-        $perHour = max(1, (int) config('crm.certificate_emails_per_hour'));
+        $perHour = MailSetting::transactionalPerHour('certificate_emails_per_hour');
         $count = 0;
 
         foreach ($this->audience->sync($certificate) as $recipient) {

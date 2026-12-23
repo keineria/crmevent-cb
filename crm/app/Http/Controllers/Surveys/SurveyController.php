@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Jobs\SendSurvey;
 use App\Models\AuditLog;
 use App\Models\EventActivity;
+use App\Models\MailSetting;
 use App\Models\Survey;
 use App\Models\SurveyForm;
 use App\Models\SurveyInvitation;
@@ -81,7 +82,7 @@ class SurveyController extends Controller
             'activities' => $activities,
             'types' => EventActivity::TYPE_LABELS,
             'mailReady' => SurveyDispatcher::mailReady(),
-            'perHour' => (int) config('crm.survey_emails_per_hour'),
+            'perHour' => MailSetting::transactionalPerHour('survey_emails_per_hour'),
         ]);
     }
 
@@ -203,7 +204,7 @@ class SurveyController extends Controller
         AuditLog::record('survey.sent', $survey, ['correos' => $count]);
 
         return back()->with($count ? 'success' : 'error', $count
-            ? "Enviando la encuesta a {$count} personas, ".config('crm.survey_emails_per_hour').' por hora.'
+            ? "Enviando la encuesta a {$count} personas, ".MailSetting::transactionalPerHour('survey_emails_per_hour').' por hora.'
             : 'No hay a quién enviarla: nadie hizo check-in en esta actividad o no tienen correo.');
     }
 

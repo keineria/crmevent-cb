@@ -21,8 +21,8 @@ class MailSettingRequest extends FormRequest
         $broadcast = $this->route('profile') === MailSetting::PROFILE_BROADCAST;
 
         return [
-            'provider' => ['required', Rule::in(MailSetting::PROVIDERS)],
-            'host' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z0-9.-]+$/'],
+            'provider' => ['required', Rule::in(MailSetting::PROVIDERS), ...($broadcast ? [Rule::notIn(['zoho_cpaas'])] : [])],
+            'host' => ['required', 'string', 'max:255', 'regex:/^[A-Za-z0-9.-]+$/', ...($broadcast ? ['not_regex:'.MailSetting::TRANSACTIONAL_ONLY_HOSTS] : [])],
             'port' => ['required', 'integer', Rule::in([25, 465, 587, 2465, 2587])],
             'encryption' => ['required', Rule::in(['tls', 'ssl'])],
             'aws_region' => ['nullable', 'required_if:provider,ses', 'string', 'max:30', 'regex:/^[a-z]{2}-[a-z]+-\d$/'],
@@ -39,6 +39,16 @@ class MailSettingRequest extends FormRequest
             // Bulk mail must carry the legal footer (Habeas Data + unsubscribe).
             'footer_text' => [$broadcast ? 'required' : 'nullable', 'string', 'max:2000'],
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        $refused = 'Zoho CPaaS bloquea las cuentas que envían publicidad. Para las campañas elige Zoho Campaigns (Email API).';
+
+        return ['provider.not_in' => $refused, 'host.not_regex' => $refused];
     }
 
     /**

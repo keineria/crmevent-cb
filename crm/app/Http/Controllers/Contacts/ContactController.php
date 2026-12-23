@@ -95,6 +95,7 @@ class ContactController extends Controller
                 'is_interested' => $c->is_interested,
                 'is_subscriber' => $c->is_subscriber,
                 'status' => $c->status(),
+                'bounced' => $c->bounced_at !== null,
                 'user_type' => $c->userType(),
                 'stars' => $c->engagement_stars,
                 'products' => $c->productLabels(),
@@ -166,6 +167,8 @@ class ContactController extends Controller
                 'consent_source' => $contact->consent_source,
                 'consent_at' => $contact->consent_at?->toIso8601String(),
                 'unsubscribed_at' => $contact->unsubscribed_at?->toIso8601String(),
+                'bounced_at' => $contact->bounced_at?->toIso8601String(),
+                'bounce_reason' => $contact->bounce_reason,
                 'created_at' => $contact->created_at->toIso8601String(),
             ],
             'editions' => $contact->editions->map(fn (ContactEdition $e) => [

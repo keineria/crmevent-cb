@@ -15,7 +15,7 @@ import { CircleAlert, CircleCheck, CircleDashed, CircleX, LoaderCircle } from 'l
 import { FormEventHandler, useState } from 'react';
 
 type Profile = 'transactional' | 'broadcast';
-type Provider = 'smtp' | 'ses' | 'brevo' | 'resend';
+type Provider = 'smtp' | 'zoho_campaigns' | 'zoho_cpaas' | 'ses' | 'brevo' | 'resend';
 
 interface MailSetting {
     profile: Profile;
@@ -61,16 +61,36 @@ const PROFILES: { key: Profile; label: string; description: string }[] = [
     { key: 'broadcast', label: 'Difusión', description: 'Campañas y correos masivos. Exige pie legal con enlace de baja.' },
 ];
 
-const PROVIDERS: { value: Provider; label: string }[] = [
+const PROVIDERS: { value: Provider; label: string; only?: Profile }[] = [
     { value: 'smtp', label: 'SMTP personalizado' },
+    { value: 'zoho_campaigns', label: 'Zoho Campaigns · Email API (campañas)', only: 'broadcast' },
+    { value: 'zoho_cpaas', label: 'Zoho CPaaS (correos de la inscripción)', only: 'transactional' },
     { value: 'ses', label: 'Amazon SES (SMTP)' },
     { value: 'brevo', label: 'Brevo (SMTP)' },
     { value: 'resend', label: 'Resend (SMTP)' },
 ];
 
+/** Where to find each key in Zoho, in the order the screens ask for it. */
+const ZOHO_STEPS: Partial<Record<Provider, string[]>> = {
+    zoho_campaigns: [
+        'En Zoho Campaigns abre Email API, crea una aplicación de marketing y verifica el dominio colombiabirdfair.com con los registros SPF y DKIM que te da.',
+        'Crea una API key y pégala abajo en «Contraseña o clave». El usuario siempre es «apikey».',
+        'En Webhooks crea uno con la dirección de abajo y marca rebotes (bounce) y spam.',
+    ],
+    zoho_cpaas: [
+        'En Zoho CPaaS crea un agente, agrega el dominio colombiabirdfair.com y publica los registros DKIM y CNAME que te da.',
+        'En el agente abre SMTP/API › SMTP, copia la clave y pégala abajo en «Contraseña o clave». El usuario siempre es «emailapikey».',
+        'En Webhooks del agente agrega la dirección de abajo y marca hard bounce, soft bounce y feedback loop.',
+    ],
+};
+
 /** Connection defaults each provider documents for SMTP relay. */
 function presetFor(provider: Provider, region: string) {
     switch (provider) {
+        case 'zoho_campaigns':
+            return { host: 'smtp-campaigns.zoho.com', port: 587, encryption: 'tls' as const, username: 'apikey' };
+        case 'zoho_cpaas':
+            return { host: 'smtp.zeptomail.com', port: 587, encryption: 'tls' as const, username: 'emailapikey' };
         case 'ses':
             return { host: `email-smtp.${region || 'us-east-1'}.amazonaws.com`, port: 587, encryption: 'tls' as const };
         case 'brevo':
@@ -252,13 +272,21 @@ function ProfileForm({
                             value={data.provider}
                             onChange={(e) => changeProvider(e.target.value as Provider)}
                         >
-                            {PROVIDERS.map((p) => (
+                            {PROVIDERS.filter((p) => !p.only || p.only === profile).map((p) => (
                                 <option key={p.value} value={p.value}>
                                     {p.label}
                                 </option>
                             ))}
                         </select>
                     </Field>
+
+                    {ZOHO_STEPS[data.provider] && (
+                        <ol className="bg-muted/40 list-decimal space-y-1 rounded-lg border py-3 pr-4 pl-8 text-sm">
+                            {ZOHO_STEPS[data.provider]!.map((step) => (
+                                <li key={step}>{step}</li>
+                            ))}
+                        </ol>
+                    )}
 
                     {data.provider === 'ses' && (
                         <Field id={`${profile}-region`} label="Región de AWS" error={errors.aws_region} hint="Por ejemplo us-east-1">
@@ -393,11 +421,12 @@ function ProfileForm({
                         </label>
                     </div>
                     <div className="space-y-1 text-sm">
-                        <p className="font-medium">Webhook de eventos del proveedor</p>
+                        <p className="font-medium">Dirección para avisar rebotes y quejas (webhook)</p>
                         <p className="text-muted-foreground">
-                            Se habilita con el módulo de campañas. Entonces pegarás esta URL en tu proveedor para recibir rebotes, quejas y bajas:{' '}
-                            <code className="break-all">{webhookUrl}</code>
+                            Pégala en Zoho. Un correo que no existe sale de las próximas campañas, y quien marca spam queda desinscrito. Es secreta:
+                            no la compartas.
                         </p>
+                        <code className="bg-muted block rounded px-2 py-1.5 text-xs break-all select-all">{webhookUrl}</code>
                     </div>
                 </fieldset>
 

@@ -23,6 +23,7 @@ interface ContactRow {
     is_interested: boolean;
     is_subscriber: boolean;
     status: Status;
+    bounced: boolean;
     user_type: 'cliente' | 'suscriptor';
     stars: number | null;
     products: string[];
@@ -276,7 +277,10 @@ export default function ContactsIndex() {
                                                 {c.user_type === 'cliente' ? 'Cliente' : 'Suscriptor'}
                                             </span>
                                         </td>
-                                        <td className="px-4 py-3 break-all">{c.email ?? '—'}</td>
+                                        <td className="px-4 py-3 break-all">
+                                            {c.email ?? '—'}
+                                            {c.bounced && <div className="text-destructive text-xs">Rebotó</div>}
+                                        </td>
                                         <td className="px-4 py-3 whitespace-nowrap tabular-nums">{c.phone ?? '—'}</td>
                                         <td className="px-4 py-3">
                                             <div className="flex flex-wrap gap-1">

@@ -24,6 +24,7 @@ interface Recipient {
     opened_at: string | null;
     clicked_at: string | null;
     click_count: number;
+    bounce: 'hard' | 'soft' | null;
 }
 
 interface PageProps {
@@ -217,7 +218,7 @@ export default function CampaignShow() {
                     </div>
                 )}
 
-                <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+                <dl className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
                     <Stat label="Destinatarios" value={stats.recipients} />
                     <Stat label="Enviados" value={stats.sent} />
                     <Stat
@@ -231,6 +232,7 @@ export default function CampaignShow() {
                         display={tracking.clicks || stats.clicked ? `${percent(stats.clicked, stats.sent)}` : 'Sin medir'}
                     />
                     <Stat label="Bajas" value={stats.unsubscribed} />
+                    <Stat label="Rebotados" value={stats.bounced} />
                     <Stat label="Fallidos u omitidos" value={stats.failed + stats.skipped} />
                 </dl>
                 <p className="text-muted-foreground -mt-3 text-xs">
@@ -318,6 +320,7 @@ export default function CampaignShow() {
                             <option value="opened">Abrieron</option>
                             <option value="clicked">Hicieron clic</option>
                             <option value="unsubscribed">Se dieron de baja</option>
+                            <option value="bounced">Rebotaron</option>
                             <option value="pending">En espera</option>
                             <option value="failed">Fallaron</option>
                             <option value="skipped">Omitidos</option>
@@ -356,8 +359,12 @@ export default function CampaignShow() {
                                                 )}
                                                 {r.name && <div className="text-muted-foreground text-xs break-all">{r.email}</div>}
                                             </td>
-                                            <td className={`px-4 py-2 ${RECIPIENT_STATUS[r.status].className}`}>
-                                                {RECIPIENT_STATUS[r.status].label}
+                                            <td className={`px-4 py-2 ${r.bounce ? 'text-destructive' : RECIPIENT_STATUS[r.status].className}`}>
+                                                {r.bounce
+                                                    ? r.bounce === 'hard'
+                                                        ? 'Rebotó: el correo no existe'
+                                                        : 'Rebotó por ahora'
+                                                    : RECIPIENT_STATUS[r.status].label}
                                                 {r.error && <div className="text-muted-foreground max-w-xs text-xs break-words">{r.error}</div>}
                                             </td>
                                             <td className="text-muted-foreground px-4 py-2 text-xs whitespace-nowrap">

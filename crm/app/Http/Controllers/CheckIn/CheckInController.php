@@ -7,6 +7,7 @@ use App\Jobs\SendCheckinQr;
 use App\Models\AuditLog;
 use App\Models\CheckIn;
 use App\Models\EventActivity;
+use App\Models\MailSetting;
 use App\Models\Registration;
 use App\Models\RegistrationActivity;
 use App\Models\RegistrationParticipant;
@@ -180,7 +181,7 @@ class CheckInController extends Controller
     public function sendPendingQrs(): RedirectResponse
     {
         // Spread the emails out so the mailbox stays under its provider's hourly sending limit.
-        $perHour = max(1, (int) config('crm.qr_emails_per_hour'));
+        $perHour = MailSetting::transactionalPerHour('qr_emails_per_hour');
         $count = 0;
 
         $seen = [];
@@ -313,7 +314,7 @@ class CheckInController extends Controller
         return [
             'pending' => $this->pendingQrQuery()->count(),
             'queued' => RegistrationParticipant::whereNull('qr_sent_at')->where('qr_queued_at', '>=', now()->subDay())->count(),
-            'per_hour' => (int) config('crm.qr_emails_per_hour'),
+            'per_hour' => MailSetting::transactionalPerHour('qr_emails_per_hour'),
             'sent' => RegistrationParticipant::whereNotNull('qr_sent_at')->count(),
         ];
     }
