@@ -36,7 +36,9 @@ npm run types && npm run lint && npm run format:check && npm run build
 | Suscriptores del sitio web: formulario con doble confirmación (`POST /api/v1/subscribe`) | Listo |
 | Baja de difusiones: enlace y cabeceras `List-Unsubscribe` en todo `BroadcastMailable` | Listo |
 | Campañas, plantillas y públicos | Listo |
-| EVR Bridge: sincronización con el plugin | Pendiente |
+| EVR Bridge: sincronización con el plugin | Listo |
+| Check-in, certificados, encuestas, portal, finanzas, contabilidad, reportes y stand comercial | Listo |
+| Verificación en dos pasos y copias de seguridad | Listo |
 
 Las variables `MAIL_*` del `.env` solo cubren correos del sistema (por ejemplo, recuperar contraseña). Los correos a participantes usan la cuenta configurada en **Configuración › Correo de envíos**, guardada cifrada con `APP_KEY`.
 
@@ -45,3 +47,28 @@ Las variables `MAIL_*` del `.env` solo cubren correos del sistema (por ejemplo, 
 - Toda difusión debe extender `App\Mail\BroadcastMailable` y enviarse con `App\Services\Mail\BroadcastSender`. El sender rechaza a quien no autorizó o se dio de baja; la clase añade el enlace de baja, el pie legal y las cabeceras de baja con un clic de Gmail y Outlook.
 - Un contacto importado solo queda autorizado si se marca «Estas personas autorizaron recibir boletines» al importar. Quien se dio de baja nunca se reactiva por una importación.
 - Los suscriptores del sitio quedan autorizados solo al confirmar desde el correo (doble confirmación, Ley 1581 de 2012).
+
+## Verificación en dos pasos
+
+Cada persona la activa en **Configuración › Contraseña y seguridad**. Si alguien pierde el celular y sus códigos de recuperación, un Admin la apaga en **Usuarios**. Si le pasa al único Admin, desde el servidor:
+
+```bash
+php artisan crm:disable-2fa correo@ejemplo.com
+```
+
+## Copias de seguridad
+
+`php artisan crm:backup` corre cada noche a las 3:15 (hora de Colombia) y guarda en `storage/app/backups` un `crm-AAAA-MM-DD-HHMMSS.tar.gz` con la base de datos (`database.sql`) y los archivos subidos (`app/private` y `app/public`). Se conservan 14 días (`CRM_BACKUP_KEEP_DAYS`). Los administradores las ven y descargan en **Configuración › Copias de seguridad**, y reciben un correo si una falla.
+
+La copia **no** incluye el `.env`. Guarda aparte la `APP_KEY`: sin ella no se pueden leer las contraseñas de correo, la clave del plugin ni la verificación en dos pasos, y dejan de servir los enlaces ya enviados a los inscritos.
+
+Para restaurar, con el CRM ya instalado en `$CRM` y la `APP_KEY` anterior en su `.env`:
+
+```bash
+php artisan down
+mkdir /root/restaurar && tar -xzf crm-AAAA-MM-DD-HHMMSS.tar.gz -C /root/restaurar
+mariadb -u USUARIO -p BASE < /root/restaurar/database.sql     # reemplaza las tablas actuales
+cp -a /root/restaurar/app/. $CRM/storage/app/
+chown -R USUARIO_DEL_SITIO: $CRM/storage/app
+php artisan migrate --force && php artisan optimize:clear && php artisan up
+```

@@ -12,7 +12,7 @@ const sidebarNavItems: NavItem[] = [
         icon: null,
     },
     {
-        title: 'Contraseña',
+        title: 'Contraseña y seguridad',
         url: '/settings/password',
         icon: null,
     },
@@ -33,6 +33,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
               { title: 'Correo de envíos', url: '/settings/mail', icon: null },
               { title: 'Plugin de inscripciones', url: '/settings/plugin', icon: null },
               { title: 'Usuarios', url: '/settings/users', icon: null },
+              { title: 'Copias de seguridad', url: '/settings/backups', icon: null },
               { title: 'Auditoría', url: '/settings/audit', icon: null },
           ]
         : sidebarNavItems;

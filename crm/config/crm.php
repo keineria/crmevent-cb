@@ -83,6 +83,16 @@ return [
     ],
 
     /*
+     * Nightly copy of the database and the uploaded files (Configuración › Copias de seguridad), kept on this server.
+     */
+    'backups' => [
+        'path' => env('CRM_BACKUP_PATH', storage_path('app/backups')),
+        'keep_days' => (int) env('CRM_BACKUP_KEEP_DAYS', 14),
+        // Full path of mariadb-dump or mysqldump when it isn't in the PATH.
+        'dump_binary' => env('CRM_DUMP_BINARY'),
+    ],
+
+    /*
      * Stand comercial: a tab of a Google Sheet kept in sync both ways. The service account key can be uploaded in
      * Stand comercial; this path is used when none was uploaded (the Google Wallet key works if Sheets API is on).
      */

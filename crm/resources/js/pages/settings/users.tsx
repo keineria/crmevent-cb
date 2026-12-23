@@ -11,7 +11,7 @@ import SettingsLayout from '@/layouts/settings/layout';
 import { dateTime } from '@/lib/format';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { CircleCheck, CircleX, History, LoaderCircle, Pencil, Power, PowerOff, Trash2, UserPlus } from 'lucide-react';
+import { CircleCheck, CircleX, History, LoaderCircle, Pencil, Power, PowerOff, ShieldCheck, ShieldOff, Trash2, UserPlus } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 
 interface StaffUser {
@@ -21,6 +21,7 @@ interface StaffUser {
     roles: string[];
     is_me: boolean;
     active: boolean;
+    two_factor: boolean;
     last_login_at: string | null;
 }
 
@@ -132,6 +133,16 @@ export default function Users() {
         router.post(`/settings/users/${user.id}/${user.active ? 'deactivate' : 'activate'}`, {}, { preserveScroll: true });
     };
 
+    const resetTwoFactor = (user: StaffUser) => {
+        if (
+            confirm(
+                `¿Apagar la verificación en dos pasos de ${user.email}? Úsalo si perdió el celular. Podrá entrar solo con su contraseña hasta que la active de nuevo.`,
+            )
+        ) {
+            router.post(`/settings/users/${user.id}/two-factor-reset`, {}, { preserveScroll: true });
+        }
+    };
+
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Usuarios" />
@@ -189,6 +200,10 @@ export default function Users() {
                                                 ? `Último acceso: ${dateTime.format(new Date(user.last_login_at))}`
                                                 : 'Aún no ha entrado'}
                                         </p>
+                                        <p className="text-muted-foreground flex items-center gap-1 text-xs">
+                                            {user.two_factor && <ShieldCheck className="size-3.5 text-green-700 dark:text-green-500" aria-hidden />}
+                                            {user.two_factor ? 'Dos pasos activos' : 'Solo contraseña'}
+                                        </p>
                                     </div>
                                     <div className="flex flex-wrap gap-1">
                                         {user.roles.map((r) => (
@@ -210,6 +225,17 @@ export default function Users() {
                                         <Button size="icon" variant="ghost" aria-label={`Editar ${user.name}`} onClick={() => setEditing(user.id)}>
                                             <Pencil aria-hidden />
                                         </Button>
+                                        {!user.is_me && user.two_factor && (
+                                            <Button
+                                                size="icon"
+                                                variant="ghost"
+                                                aria-label={`Apagar la verificación en dos pasos de ${user.name}`}
+                                                title="Apagar la verificación en dos pasos (perdió el celular)"
+                                                onClick={() => resetTwoFactor(user)}
+                                            >
+                                                <ShieldOff aria-hidden />
+                                            </Button>
+                                        )}
                                         {!user.is_me && (
                                             <Button
                                                 size="icon"
