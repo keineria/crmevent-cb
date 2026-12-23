@@ -2,7 +2,7 @@ import Heading from '@/components/heading';
 import ComparisonChart, { show, valueAt, type FairLine, type Measure } from '@/components/reports/comparison-chart';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
-import { day, number } from '@/lib/format';
+import { number } from '@/lib/format';
 import { type BreadcrumbItem } from '@/types';
 import { Head, usePage } from '@inertiajs/react';
 import { TrendingDown, TrendingUp } from 'lucide-react';
@@ -26,6 +26,8 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+const fullDate = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const longDate = (date?: string) => (date ? fullDate.format(new Date(`${date}T00:00:00Z`)) : '—');
 const plural = (n: number, one: string, many: string) => `${number.format(n)} ${n === 1 ? one : many}`;
 
 function Switch<T extends string>({
@@ -152,9 +154,17 @@ export default function Comparison() {
                         )}
 
                         <section className="rounded-xl border p-4" aria-label="Gráfica de la comparación">
-                            <ComparisonChart lines={lines} measure={measure} describe={describe} axis={(x) => number.format(x)} marker={now} />
+                            <ComparisonChart
+                                lines={lines}
+                                measure={measure}
+                                describe={describe}
+                                axis={(x) => number.format(Math.abs(x))}
+                                marker={now}
+                            />
                             <p className="text-muted-foreground mt-1 text-center text-xs">
-                                {basis === 'opened' ? 'Días desde la primera venta de cada feria' : 'Días para la feria (0 es el jueves de apertura)'}
+                                {basis === 'opened'
+                                    ? 'Días desde la primera venta de cada feria'
+                                    : 'Días que faltan para la feria (0 es el jueves de apertura)'}
                             </p>
                         </section>
 
@@ -192,7 +202,7 @@ export default function Comparison() {
                                                 <th scope="row" className="px-4 py-2 text-left font-medium">
                                                     {l.year}
                                                 </th>
-                                                <td className="px-4 py-2">{day(editions.find((e) => e.year === l.year)?.opened ?? null)}</td>
+                                                <td className="px-4 py-2">{longDate(editions.find((e) => e.year === l.year)?.opened)}</td>
                                                 {now !== null && (
                                                     <td className="px-4 py-2 text-right tabular-nums">
                                                         {then === null ? 'No había abierto' : show(then, measure)}

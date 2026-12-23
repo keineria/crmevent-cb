@@ -76,6 +76,12 @@ final class AuditActions
         'checkin.qr_sent' => ['checkin', 'Envió el QR a una persona'],
         'checkin.qr_bulk' => ['checkin', 'Envió los QR pendientes'],
 
+        'trip.notified' => ['checkin', 'Envió un aviso a una salida'],
+        'guide.created' => ['checkin', 'Creó el enlace de la hoja del guía'],
+        'guide.revoked' => ['checkin', 'Anuló el enlace de la hoja del guía'],
+        'guide.printed' => ['checkin', 'Abrió la hoja del guía para imprimir'],
+
+        'participant.emergency' => ['participant', 'Guardó un contacto de emergencia'],
         'participant.updated' => ['participant', 'Corrigió datos de un participante'],
         'activity.replaced' => ['participant', 'Cambió una actividad'],
         'activity.cancelled' => ['participant', 'Retiró una actividad'],
@@ -154,6 +160,9 @@ final class AuditActions
         'stands.google_connected' => ['stands', 'Conectó una hoja de Google al stand comercial'],
         'stands.purchase_updated' => ['stands', 'Marcó el seguimiento de un stand comprado'],
 
+        'whatsapp.updated' => ['settings', 'Cambió la cuenta de WhatsApp'],
+        'whatsapp.test_failed' => ['settings', 'Falló la prueba de WhatsApp'],
+        'whatsapp.activated' => ['settings', 'Verificó y activó WhatsApp'],
         'backup.requested' => ['settings', 'Pidió una copia de seguridad'],
         'backup.unlocked' => ['settings', 'Confirmó su contraseña para descargar copias de seguridad'],
         'backup.downloaded' => ['settings', 'Descargó una copia de seguridad'],

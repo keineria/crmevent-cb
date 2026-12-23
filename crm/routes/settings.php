@@ -10,6 +10,7 @@ use App\Http\Controllers\Settings\PluginConnectionController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\TwoFactorController;
 use App\Http\Controllers\Settings\UserController;
+use App\Http\Controllers\Settings\WhatsAppSettingsController;
 use App\Support\Roles;
 use Illuminate\Support\Facades\Route;
 
@@ -50,6 +51,10 @@ Route::middleware(['auth', 'role:'.Roles::ADMIN])->group(function () {
     Route::post('settings/mail/{profile}/dns', [MailSettingsController::class, 'dns'])
         ->middleware('throttle:20,1')
         ->name('mail-settings.dns');
+
+    Route::get('settings/whatsapp', [WhatsAppSettingsController::class, 'edit'])->name('whatsapp-settings.edit');
+    Route::put('settings/whatsapp', [WhatsAppSettingsController::class, 'update'])->name('whatsapp-settings.update');
+    Route::post('settings/whatsapp/test', [WhatsAppSettingsController::class, 'test'])->middleware('throttle:5,1')->name('whatsapp-settings.test');
 
     Route::get('settings/plugin', [PluginConnectionController::class, 'edit'])->name('plugin-connection.edit');
     Route::put('settings/plugin', [PluginConnectionController::class, 'update'])->name('plugin-connection.update');

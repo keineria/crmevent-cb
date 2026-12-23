@@ -187,7 +187,7 @@ export default function TwoFactorCard() {
                 <div className="space-y-4">
                     <p className="flex flex-wrap items-center gap-2 text-sm">
                         <Badge>
-                            <ShieldCheck aria-hidden />
+                            <ShieldCheck className="size-3.5" aria-hidden />
                             Activa
                         </Badge>
                         {twoFactor.since && <span className="text-muted-foreground">desde el {dateTime.format(new Date(twoFactor.since))}</span>}
@@ -223,7 +223,7 @@ export default function TwoFactorCard() {
             ) : (
                 <div className="space-y-4">
                     <Badge variant="outline">
-                        <ShieldAlert aria-hidden />
+                        <ShieldAlert className="size-3.5" aria-hidden />
                         Apagada
                     </Badge>
                     {step === 'start' ? (

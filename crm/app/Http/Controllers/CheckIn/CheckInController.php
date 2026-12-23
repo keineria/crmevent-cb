@@ -7,15 +7,21 @@ use App\Jobs\SendCheckinQr;
 use App\Models\AuditLog;
 use App\Models\CheckIn;
 use App\Models\EventActivity;
+use App\Models\GuideSheet;
 use App\Models\MailSetting;
 use App\Models\Registration;
 use App\Models\RegistrationActivity;
 use App\Models\RegistrationParticipant;
+use App\Models\TripNotice;
+use App\Models\TripNoticeDelivery;
 use App\Models\User;
 use App\Services\CheckIn\CheckInDesk;
 use App\Services\CheckIn\CheckinQr;
 use App\Services\CheckIn\CheckInRefused;
 use App\Services\CheckIn\ParticipantRecord;
+use App\Services\CheckIn\TripRoster;
+use App\Services\WhatsApp\PhoneNumber;
+use App\Services\WhatsApp\WhatsAppSettings;
 use App\Support\Roles;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -31,7 +37,7 @@ class CheckInController extends Controller
 
     public const MODE_TRIPS = 'salidas';
 
-    public function __construct(private CheckInDesk $desk) {}
+    public function __construct(private CheckInDesk $desk, private TripRoster $roster) {}
 
     public function index(Request $request): Response
     {
@@ -93,6 +99,12 @@ class CheckInController extends Controller
             ]),
             'trip' => $trip?->evr_id,
             'roster' => $trip ? $this->roster($trip->evr_id) : null,
+            'guide' => $trip ? $this->guide($trip->evr_id) : null,
+            'notices' => $trip ? $this->notices($trip->evr_id) : null,
+            'noticeChannels' => $trip ? [
+                'whatsapp' => app(WhatsAppSettings::class)->active(),
+                'correo' => (bool) MailSetting::where('profile', MailSetting::PROFILE_TRANSACTIONAL)->first()?->isActive(),
+            ] : null,
             'q' => $filters['q'] ?? '',
             'method' => $method ?? (isset($filters['persona']) ? CheckIn::METHOD_SEARCH : null),
             'matches' => $matches,
@@ -246,7 +258,7 @@ class CheckInController extends Controller
             return [];
         }
 
-        $expected = $this->activeAssignments()->whereIn('evr_activity_id', $evrIds)
+        $expected = TripRoster::seats()->whereIn('evr_activity_id', $evrIds)
             ->selectRaw('evr_activity_id, count(*) as total')->groupBy('evr_activity_id')->pluck('total', 'evr_activity_id');
         $arrived = CheckIn::whereIn('evr_activity_id', $evrIds)
             ->selectRaw('evr_activity_id, count(*) as total')->groupBy('evr_activity_id')->pluck('total', 'evr_activity_id');
@@ -264,18 +276,17 @@ class CheckInController extends Controller
      */
     private function roster(int $evrId): array
     {
-        return $this->activeAssignments()->where('evr_activity_id', $evrId)
-            ->with(['participant:id,registration_id,full_name,document_type,document_number,whatsapp,meal_type,allergies', 'checkIn.user:id,name'])
-            ->get()
-            ->sortBy(fn (RegistrationActivity $a) => mb_strtolower($a->participant->full_name))
+        return $this->roster->for($evrId)
             ->map(fn (RegistrationActivity $a) => [
                 'participant' => $a->participant->id,
                 'activity' => $a->id,
                 'name' => $a->participant->full_name,
                 'document' => trim("{$a->participant->document_type} {$a->participant->document_number}") ?: null,
                 'whatsapp' => $a->participant->whatsapp,
+                'whatsapp_to' => PhoneNumber::digits($a->participant->whatsapp),
                 'meal_type' => $a->participant->meal_type,
-                'allergies' => $a->participant->allergies,
+                'allergies' => TripRoster::allergies($a->participant->allergies),
+                'emergency' => $a->participant->emergency_phone ? trim("{$a->participant->emergency_name} · {$a->participant->emergency_phone}", ' ·') : null,
                 'check_in' => ParticipantRecord::checkInData($a->checkIn),
             ])
             ->values()
@@ -283,13 +294,43 @@ class CheckInController extends Controller
     }
 
     /**
-     * @return Builder<RegistrationActivity>
+     * The working link of the guide's sheet, if the outing has one.
+     *
+     * @return array<string, string|null>|null
      */
-    private function activeAssignments(): Builder
+    private function guide(int $evrId): ?array
     {
-        return RegistrationActivity::query()
-            ->whereIn('status', RegistrationActivity::ACTIVE_STATUSES)
-            ->whereHas('participant.registration', fn (Builder $r) => $r->whereIn('status', Registration::PAID_STATUSES));
+        $sheet = GuideSheet::open()->where('evr_activity_id', $evrId)->first();
+
+        return $sheet ? [
+            'url' => $sheet->url(),
+            'guide_name' => $sheet->guide_name,
+            'expires_at' => $sheet->expires_at->toIso8601String(),
+            'last_opened_at' => $sheet->last_opened_at?->toIso8601String(),
+        ] : null;
+    }
+
+    /**
+     * Last notices sent to the outing, with how each channel went.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function notices(int $evrId): array
+    {
+        return TripNotice::where('evr_activity_id', $evrId)->with('deliveries')->latest('id')->limit(5)->get()
+            ->map(fn (TripNotice $n) => [
+                'id' => $n->id,
+                'message' => $n->message,
+                'by' => $n->user_name,
+                'at' => $n->created_at->toIso8601String(),
+                'pending' => $n->deliveries->where('status', TripNoticeDelivery::PENDING)->count(),
+                'channels' => $n->deliveries->groupBy('channel')->map(fn ($d) => [
+                    'sent' => $d->where('status', TripNoticeDelivery::SENT)->count(),
+                    'total' => $d->count(),
+                ]),
+                'failed' => $n->deliveries->where('status', TripNoticeDelivery::FAILED)
+                    ->map(fn (TripNoticeDelivery $d) => ['name' => $d->full_name, 'channel' => $d->channel, 'error' => $d->error])->values(),
+            ])->all();
     }
 
     /**

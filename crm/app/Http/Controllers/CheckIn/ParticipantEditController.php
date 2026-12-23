@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\PluginConnection;
 use App\Models\RegistrationActivity;
 use App\Models\RegistrationParticipant;
+use App\Services\CheckIn\EmergencyContact;
 use App\Services\CheckIn\ParticipantRecord;
 use App\Services\Plugin\EvrClient;
 use App\Services\Plugin\RegistrationSync;
@@ -45,6 +46,20 @@ class ParticipantEditController extends Controller
 
         return $this->apply($request, $participant, 'participant.updated', ['campos' => array_keys($details)], 'Datos actualizados.',
             fn (EvrClient $client) => $client->updateParticipant($participant->evr_participant_id, $participant->evr_order_participant_id, $details, $request->user()->name));
+    }
+
+    /** The only detail kept in the CRM and not in the plugin. Both fields empty removes it. */
+    public function emergency(Request $request, RegistrationParticipant $participant): RedirectResponse
+    {
+        $clear = ! $request->filled('emergency_name') && ! $request->filled('emergency_phone');
+        $data = $clear ? ['emergency_name' => null, 'emergency_phone' => null] : $request->validate(EmergencyContact::RULES, [
+            'emergency_name.*' => 'Escribe el nombre de la persona.',
+            'emergency_phone.*' => 'Escribe el teléfono con indicativo, por ejemplo +57 300 123 4567.',
+        ]);
+        EmergencyContact::save($participant, $data['emergency_name'], $data['emergency_phone']);
+        AuditLog::record('participant.emergency', $participant, $clear ? ['quitado' => true] : []);
+
+        return back()->with('success', $clear ? 'Contacto de emergencia quitado.' : 'Contacto de emergencia guardado.');
     }
 
     public function replace(Request $request, RegistrationActivity $activity): RedirectResponse

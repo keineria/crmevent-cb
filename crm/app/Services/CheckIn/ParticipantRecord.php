@@ -70,6 +70,7 @@ class ParticipantRecord
             'shirt_size' => $latest->shirt_size,
             'meal_type' => $latest->meal_type,
             'allergies' => $latest->allergies,
+            'emergency' => ['name' => $latest->emergency_name, 'phone' => $latest->emergency_phone],
             'entity' => $rows->pluck('entity')->filter()->first(),
             'code' => $latest->checkin_code,
             'qr_sent_at' => $rows->pluck('qr_sent_at')->filter()->max()?->toIso8601String(),
@@ -118,7 +119,7 @@ class ParticipantRecord
         return $checkIn ? [
             'id' => $checkIn->id,
             'at' => $checkIn->checked_in_at->toIso8601String(),
-            'by' => $checkIn->user?->name,
+            'by' => $checkIn->user?->name ?? ($checkIn->method === CheckIn::METHOD_GUIDE ? ($checkIn->guide_name ?: 'Guía') : null),
             'method' => $checkIn->method,
         ] : null;
     }

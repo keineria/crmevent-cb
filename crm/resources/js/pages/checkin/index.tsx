@@ -1,4 +1,5 @@
 import ParticipantRecordView, { dueToday } from '@/components/checkin/participant-record';
+import TripTools, { type Channel, type GuideLink, type Notice } from '@/components/checkin/trip-tools';
 import { type CheckInInfo, type Mode, type Options, type ParticipantRecord, type Permissions } from '@/components/checkin/types';
 import Heading from '@/components/heading';
 import QrScanDialog from '@/components/qr-scan-dialog';
@@ -30,8 +31,10 @@ interface RosterRow {
     name: string;
     document: string | null;
     whatsapp: string | null;
+    whatsapp_to: string | null;
     meal_type: string | null;
     allergies: string | null;
+    emergency: string | null;
     check_in: CheckInInfo | null;
 }
 
@@ -44,6 +47,9 @@ interface PageProps {
     activities: DayActivity[];
     trip: number | null;
     roster: RosterRow[] | null;
+    guide: GuideLink | null;
+    notices: Notice[] | null;
+    noticeChannels: Record<Channel, boolean> | null;
     q: string;
     method: string | null;
     matches: { id: number; name: string; document: string | null; entity: string | null; order: string; paid: boolean }[] | null;
@@ -70,6 +76,8 @@ export default function CheckInPage() {
     const page = usePage<PageProps>();
     const { mode, modes, date, today, dates, activities, trip, roster, q, method, matches, record, can, options, types, canManage, qr, flash } =
         page.props;
+    const { guide, notices, noticeChannels } = page.props;
+    const openTrip = activities.find((a) => a.id === trip);
     const [term, setTerm] = useState(q);
     const [scanning, setScanning] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -301,6 +309,16 @@ export default function CheckInPage() {
                                 </button>
                             ))}
                         </div>
+                        {roster && openTrip && (
+                            <TripTools
+                                key={openTrip.id}
+                                trip={openTrip}
+                                people={roster}
+                                guide={guide}
+                                notices={notices ?? []}
+                                channels={noticeChannels ?? { whatsapp: false, correo: false }}
+                            />
+                        )}
                         {roster && (
                             <Roster
                                 rows={roster}
@@ -406,6 +424,7 @@ function Roster({
                                 {[r.document, r.whatsapp, r.meal_type ? (meals[r.meal_type] ?? r.meal_type) : null].filter(Boolean).join(' · ')}
                             </p>
                             {r.allergies && <p className="text-warning text-xs font-medium">Alergias: {r.allergies}</p>}
+                            <p className="text-muted-foreground text-xs">Emergencia: {r.emergency ?? 'sin contacto'}</p>
                         </div>
                         {r.check_in ? (
                             <span className="text-success flex items-center gap-2 text-xs">

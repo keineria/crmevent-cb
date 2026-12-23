@@ -23,8 +23,9 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
         ]);
 
-        // One-click unsubscribe (RFC 8058) is posted by mail providers, without a session.
-        $middleware->validateCsrfTokens(except: ['baja/*']);
+        // One-click unsubscribe (RFC 8058) is posted by mail providers, without a session. The guide's sheet can send its
+        // arrivals hours after the session expired; its private link is what authorizes it.
+        $middleware->validateCsrfTokens(except: ['baja/*', 'guia/*']);
 
         $middleware->alias([
             'role' => RoleMiddleware::class,

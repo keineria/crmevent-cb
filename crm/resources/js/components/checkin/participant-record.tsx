@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ACTIVITY_STATUS, day, money } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { router, useForm } from '@inertiajs/react';
-import { ArrowLeftRight, CircleCheck, LoaderCircle, Mail, Pencil, Plus, QrCode, Trash2, Undo2 } from 'lucide-react';
+import { ArrowLeftRight, CircleCheck, LoaderCircle, Mail, Pencil, PhoneCall, Plus, QrCode, Trash2, Undo2 } from 'lucide-react';
 import { FormEventHandler, useEffect, useMemo, useState } from 'react';
 import { crmJson, type CheckInInfo, type DeskActivity, type Options, type ParticipantRecord, type Permissions, type RecordActivity } from './types';
 
@@ -49,6 +49,8 @@ export default function ParticipantRecordView({ record, method, busy, can, canMa
     const [editing, setEditing] = useState(false);
     const [replacing, setReplacing] = useState<RecordActivity | null>(null);
     const [adding, setAdding] = useState(false);
+    const [emergency, setEmergency] = useState(false);
+    const goesOut = record.orders.some((o) => o.activities.some((a) => a.type === 'birding' && a.active));
 
     useEffect(() => setSelected(dueToday(record)), [record]);
 
@@ -115,7 +117,7 @@ export default function ParticipantRecordView({ record, method, busy, can, canMa
                 </div>
             </header>
 
-            <dl className="grid grid-cols-2 border-t text-sm sm:grid-cols-3 lg:grid-cols-5 [&>div]:border-b [&>div]:px-4 [&>div]:py-2 sm:[&>div]:border-r">
+            <dl className="grid grid-cols-2 border-t text-sm sm:grid-cols-3 lg:grid-cols-3 [&>div]:border-b [&>div]:px-4 [&>div]:py-2 sm:[&>div]:border-r">
                 <Field label="Correo" value={record.email} className="col-span-2 sm:col-span-1" />
                 <Field
                     label="WhatsApp"
@@ -138,6 +140,31 @@ export default function ParticipantRecordView({ record, method, busy, can, canMa
                     label="Alergias"
                     value={allergies ? <strong className="text-warning">{allergies}</strong> : (record.allergies ?? null)}
                     className={cn(allergies && 'bg-warning/10')}
+                />
+                <Field
+                    label="Emergencia"
+                    value={
+                        <span className="flex flex-wrap items-center gap-x-2">
+                            {record.emergency.phone ? (
+                                <a
+                                    className="text-primary underline-offset-2 hover:underline"
+                                    href={`tel:${record.emergency.phone.replace(/[^\d+]/g, '')}`}
+                                >
+                                    {[record.emergency.name, record.emergency.phone].filter(Boolean).join(' · ')}
+                                </a>
+                            ) : (
+                                <span className={cn(goesOut && 'text-warning font-medium')}>
+                                    {goesOut ? 'Falta, y va a una salida' : 'Sin contacto'}
+                                </span>
+                            )}
+                            {can.edit_details && (
+                                <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => setEmergency(true)}>
+                                    <PhoneCall aria-hidden />
+                                    {record.emergency.phone ? 'Cambiar' : 'Agregar'}
+                                </Button>
+                            )}
+                        </span>
+                    }
                 />
             </dl>
 
@@ -266,6 +293,7 @@ export default function ParticipantRecordView({ record, method, busy, can, canMa
 
             {editing && <EditDetailsDialog record={record} options={options} onClose={() => setEditing(false)} />}
             {replacing && <ReplaceDialog activity={replacing} onClose={() => setReplacing(null)} />}
+            {emergency && <EmergencyDialog record={record} onClose={() => setEmergency(false)} />}
             {adding && <AddActivitiesDialog record={record} onClose={() => setAdding(false)} />}
         </article>
     );
@@ -286,6 +314,57 @@ function Money({ label, value, tone, strong }: { label: string; value: string; t
             <p className="text-muted-foreground text-[11px]">{label}</p>
             <p className={cn('text-sm whitespace-nowrap tabular-nums sm:text-base', strong && 'font-bold', tone)}>{value}</p>
         </div>
+    );
+}
+
+function EmergencyDialog({ record, onClose }: { record: ParticipantRecord; onClose: () => void }) {
+    const form = useForm({ emergency_name: record.emergency.name ?? '', emergency_phone: record.emergency.phone ?? '' });
+
+    const submit: FormEventHandler = (e) => {
+        e.preventDefault();
+        form.put(`/checkin/persona/${record.id}/emergencia`, { preserveScroll: true, preserveState: true, onSuccess: onClose });
+    };
+
+    return (
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            <DialogContent className="max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Contacto de emergencia</DialogTitle>
+                    <DialogDescription>A quién llamar si le pasa algo a {record.name}. Lo ven el equipo y el guía de su salida.</DialogDescription>
+                </DialogHeader>
+                <form onSubmit={submit} className="space-y-4">
+                    <div className="grid gap-2">
+                        <Label htmlFor="emergency-name">Nombre</Label>
+                        <Input
+                            id="emergency-name"
+                            value={form.data.emergency_name}
+                            onChange={(e) => form.setData('emergency_name', e.target.value)}
+                        />
+                        <InputError message={form.errors.emergency_name} />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="emergency-phone">Teléfono con indicativo</Label>
+                        <Input
+                            id="emergency-phone"
+                            type="tel"
+                            placeholder="+57 300 123 4567"
+                            value={form.data.emergency_phone}
+                            onChange={(e) => form.setData('emergency_phone', e.target.value)}
+                        />
+                        <InputError message={form.errors.emergency_phone} />
+                    </div>
+                    <DialogFooter>
+                        <Button type="button" variant="ghost" onClick={onClose}>
+                            Cancelar
+                        </Button>
+                        <Button type="submit" disabled={form.processing}>
+                            {form.processing && <LoaderCircle className="animate-spin" aria-hidden />}
+                            Guardar
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
     );
 }
 
