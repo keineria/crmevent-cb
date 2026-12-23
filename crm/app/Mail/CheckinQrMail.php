@@ -190,7 +190,28 @@ class CheckinQrMail extends Mailable
         )).'</p>';
 
         return ($wallet ? $row($wallet, '#1F2A1C', '#FFFFFF') : '')
-            .$row($calendars, '#EEF3EC', '#2F5D2A');
+            .$row($calendars, '#EEF3EC', '#2F5D2A')
+            .$this->emergencyLink();
+    }
+
+    /** Asks people going on an outing for someone to call, until they leave one. */
+    private function emergencyLink(): string
+    {
+        if ($this->sampleActivities === null && ($this->participant->emergency_phone || ! $this->goesOnOuting())) {
+            return '';
+        }
+        $url = $this->sampleActivities !== null ? '#' : PassLinks::emergency($this->participant);
+
+        return '<p style="margin:20px 0 0;font-size:15px;">Vas a una salida de campo. ¿A quién llamamos en una emergencia?<br>'
+            .'<a href="'.e($url).'" style="color:#2F5D2A;font-weight:600;">Dejar mi contacto de emergencia</a></p>';
+    }
+
+    private function goesOnOuting(): bool
+    {
+        return ParticipantRecord::rows($this->participant)
+            ->filter(fn (RegistrationParticipant $p) => $p->registration->isPaid())
+            ->flatMap(fn (RegistrationParticipant $p) => $p->activities)
+            ->contains(fn (RegistrationActivity $a) => $a->type === 'birding' && in_array($a->status, RegistrationActivity::ACTIVE_STATUSES, true));
     }
 
     private function activitiesBlock(): string

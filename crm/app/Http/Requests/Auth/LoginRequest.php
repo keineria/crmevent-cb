@@ -36,22 +36,31 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Attempt to authenticate the request's credentials.
+     * Signs the person in, or returns them still signed out when their account asks for a second step.
      *
      * @throws ValidationException
      */
-    public function authenticate(): void
+    public function authenticate(): ?User
     {
         $this->ensureIsNotRateLimited();
 
         $blocked = null;
-        $active = function (User $user) use (&$blocked) {
+        $secondStep = null;
+        // Runs only once the password is right.
+        $canEnter = function (User $user) use (&$blocked, &$secondStep) {
             $blocked = $user->isActive() ? null : $user;
+            $secondStep = ! $blocked && $user->hasTwoFactor() ? $user : null;
 
-            return $blocked === null;
+            return ! $blocked && ! $secondStep;
         };
 
-        if (! Auth::attemptWhen($this->only('email', 'password'), $active, $this->boolean('remember'))) {
+        if (! Auth::attemptWhen($this->only('email', 'password'), $canEnter, $this->boolean('remember'))) {
+            if ($secondStep) {
+                RateLimiter::clear($this->throttleKey());
+
+                return $secondStep;
+            }
+
             RateLimiter::hit($this->throttleKey());
 
             if ($blocked) {
@@ -71,6 +80,8 @@ class LoginRequest extends FormRequest
         }
 
         RateLimiter::clear($this->throttleKey());
+
+        return null;
     }
 
     /**

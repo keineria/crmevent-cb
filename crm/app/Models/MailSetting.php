@@ -21,7 +21,10 @@ class MailSetting extends Model
 
     public const PROFILES = [self::PROFILE_TRANSACTIONAL, self::PROFILE_BROADCAST];
 
-    public const PROVIDERS = ['smtp', 'ses', 'brevo', 'resend'];
+    public const PROVIDERS = ['smtp', 'zoho_campaigns', 'zoho_cpaas', 'ses', 'brevo', 'resend'];
+
+    /** Zoho CPaaS (before, ZeptoMail) blocks the accounts that send marketing through it: https://www.zoho.com/cpaas/. */
+    public const TRANSACTIONAL_ONLY_HOSTS = '/(^|\.)(zeptomail|cpaas\.zoho)\.[a-z.]+$/i';
 
     /** Fields that change how mail is delivered; editing any of them requires a new test send. */
     public const TRANSPORT_FIELDS = ['provider', 'host', 'port', 'encryption', 'aws_region', 'username', 'password', 'from_name', 'from_address', 'reply_to'];
@@ -67,6 +70,15 @@ class MailSetting extends Model
             'from' => ['address' => $this->from_address, 'name' => $this->from_name],
             'reply_to' => $this->reply_to,
         ];
+    }
+
+    /**
+     * Emails per hour for the transactional sends (QR, certificates, surveys): the account's own limit when it has one,
+     * otherwise the default of that kind of email.
+     */
+    public static function transactionalPerHour(string $default): int
+    {
+        return max(1, (int) (static::where('profile', self::PROFILE_TRANSACTIONAL)->value('hourly_limit') ?: config("crm.{$default}")));
     }
 
     public function isActive(): bool

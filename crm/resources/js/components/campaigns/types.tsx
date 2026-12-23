@@ -18,6 +18,7 @@ export interface CampaignStats {
     opened: number;
     clicked: number;
     unsubscribed?: number;
+    bounced?: number;
 }
 
 export interface Segment {

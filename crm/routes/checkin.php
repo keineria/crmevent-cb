@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\CheckIn\CheckInController;
+use App\Http\Controllers\CheckIn\GuideSheetController;
 use App\Http\Controllers\CheckIn\ParticipantEditController;
 use App\Http\Controllers\CheckIn\QrMailController;
+use App\Http\Controllers\CheckIn\TripNoticeController;
 use App\Support\Roles;
 use Illuminate\Support\Facades\Route;
 
@@ -13,7 +15,16 @@ Route::middleware(['auth', Roles::middleware(Roles::CHECKIN_STAFF)])->group(func
     Route::get('checkin/qr/{participant}', [CheckInController::class, 'qr'])->name('checkin.qr');
 });
 
+Route::middleware(['auth', Roles::middleware(Roles::TRIP_DESK), 'throttle:30,1'])->prefix('checkin/salida/{trip}')->whereNumber('trip')->group(function () {
+    Route::get('hoja-guia.pdf', [GuideSheetController::class, 'pdf'])->name('checkin.guide.pdf');
+    Route::post('hoja-guia', [GuideSheetController::class, 'store'])->name('checkin.guide.store');
+    Route::delete('hoja-guia', [GuideSheetController::class, 'destroy'])->name('checkin.guide.destroy');
+    Route::post('avisos', [TripNoticeController::class, 'store'])->middleware('throttle:6,1')->name('checkin.notices.store');
+    Route::post('avisos/{notice}/reintentar', [TripNoticeController::class, 'retry'])->name('checkin.notices.retry');
+});
+
 Route::middleware(['auth', Roles::middleware(Roles::PARTICIPANT_EDITORS), 'throttle:30,1'])->group(function () {
+    Route::put('checkin/persona/{participant}/emergencia', [ParticipantEditController::class, 'emergency'])->name('checkin.person.emergency');
     Route::put('checkin/persona/{participant}/datos', [ParticipantEditController::class, 'details'])->name('checkin.person.details');
 });
 

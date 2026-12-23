@@ -145,15 +145,29 @@ class ParticipantEditTest extends TestCase
         ]);
         $admin = $this->staff(Roles::REGISTRATION_ADMIN);
 
-        $this->actingAs($admin)->postJson("/checkin/persona/{$this->participant->id}/agregar/revisar", ['activity_ids' => [1], 'entity' => 'FUNDACIÓN AVES'])
+        $this->actingAs($admin)->postJson("/checkin/persona/{$this->participant->id}/agregar/revisar", ['activity_ids' => [1], 'entity' => 'FUNDACIÓN AVES', 'data_consent' => true])
             ->assertOk()->assertJsonPath('total', '350000');
 
-        $this->from('/checkin')->post("/checkin/persona/{$this->participant->id}/agregar", ['activity_ids' => [1], 'entity' => 'FUNDACIÓN AVES', 'expected_total' => 350000])
+        $this->from('/checkin')->post("/checkin/persona/{$this->participant->id}/agregar", ['activity_ids' => [1], 'entity' => 'FUNDACIÓN AVES', 'data_consent' => true, 'expected_total' => 350000])
             ->assertSessionHas('success', fn ($m) => str_contains($m, 'Recuerda cobrar'));
 
         Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/desk/register') && $r['document_type'] === 'cc'
-            && $r['document_number'] === '79765313' && $r['expected_total'] === 350000.0 && $r['activity_ids'] === [1]);
+            && $r['document_number'] === '79765313' && $r['expected_total'] === 350000.0 && $r['activity_ids'] === [1] && $r['data_consent'] === true);
         $this->assertSame(2, Registration::count());
         $this->assertSame(2, RegistrationParticipant::where('evr_participant_id', 7)->count());
+    }
+
+    public function test_adding_activities_needs_the_data_authorization(): void
+    {
+        Http::fake([self::BASE.'/desk/preview' => Http::response(['code' => 'evr', 'message' => 'Confirma que la persona autorizó el tratamiento de sus datos personales.'], 422)]);
+        $url = "/checkin/persona/{$this->participant->id}/agregar/revisar";
+        $this->actingAs($this->staff(Roles::ADMIN));
+
+        $this->postJson($url, ['activity_ids' => [1], 'entity' => 'AVES'])->assertJsonValidationErrorFor('data_consent');
+        Http::assertNothingSent();
+
+        // A bridge older than 1.4 drops the authorization, so the plugin refuses it: say what to update.
+        $this->postJson($url, ['activity_ids' => [1], 'entity' => 'AVES', 'data_consent' => true])
+            ->assertStatus(422)->assertJsonPath('message', fn ($m) => str_contains($m, 'EVR CRM Bridge 1.4'));
     }
 }

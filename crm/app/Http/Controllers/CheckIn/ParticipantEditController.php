@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\PluginConnection;
 use App\Models\RegistrationActivity;
 use App\Models\RegistrationParticipant;
+use App\Services\CheckIn\EmergencyContact;
 use App\Services\CheckIn\ParticipantRecord;
 use App\Services\Plugin\EvrClient;
 use App\Services\Plugin\RegistrationSync;
@@ -45,6 +46,20 @@ class ParticipantEditController extends Controller
 
         return $this->apply($request, $participant, 'participant.updated', ['campos' => array_keys($details)], 'Datos actualizados.',
             fn (EvrClient $client) => $client->updateParticipant($participant->evr_participant_id, $participant->evr_order_participant_id, $details, $request->user()->name));
+    }
+
+    /** The only detail kept in the CRM and not in the plugin. Both fields empty removes it. */
+    public function emergency(Request $request, RegistrationParticipant $participant): RedirectResponse
+    {
+        $clear = ! $request->filled('emergency_name') && ! $request->filled('emergency_phone');
+        $data = $clear ? ['emergency_name' => null, 'emergency_phone' => null] : $request->validate(EmergencyContact::RULES, [
+            'emergency_name.*' => 'Escribe el nombre de la persona.',
+            'emergency_phone.*' => 'Escribe el teléfono con indicativo, por ejemplo +57 300 123 4567.',
+        ]);
+        EmergencyContact::save($participant, $data['emergency_name'], $data['emergency_phone']);
+        AuditLog::record('participant.emergency', $participant, $clear ? ['quitado' => true] : []);
+
+        return back()->with('success', $clear ? 'Contacto de emergencia quitado.' : 'Contacto de emergencia guardado.');
     }
 
     public function replace(Request $request, RegistrationActivity $activity): RedirectResponse
@@ -127,7 +142,11 @@ class ParticipantEditController extends Controller
             'activity_ids.*' => ['integer', 'min:1'],
             'entity' => ['required', 'string', 'max:191'],
             'free' => ['boolean'],
-        ], ['entity.required' => 'Escribe la ENTIDAD; el plugin la pide para cada registro.']);
+            'data_consent' => ['accepted'],
+        ], [
+            'entity.required' => 'Escribe la ENTIDAD; el plugin la pide para cada registro.',
+            'data_consent.accepted' => 'Confirma que la persona autorizó el tratamiento de sus datos personales.',
+        ]);
 
         $document = strtolower((string) $participant->document_type);
         abort_unless(array_key_exists($document, ParticipantRecord::DOCUMENT_TYPES) && filled($participant->document_number), 422,
@@ -145,6 +164,7 @@ class ParticipantEditController extends Controller
             'entity' => $data['entity'],
             'activity_ids' => array_values(array_unique(array_map('intval', $data['activity_ids']))),
             'free' => (bool) ($data['free'] ?? false),
+            'data_consent' => true,
         ];
     }
 

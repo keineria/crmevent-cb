@@ -47,6 +47,7 @@ export interface ParticipantRecord {
     meal_type: string | null;
     allergies: string | null;
     entity: string | null;
+    emergency: { name: string | null; phone: string | null };
     code: string;
     qr_sent_at: string | null;
     totals: { price: number; discount: number; total: number; confirmed: number };

@@ -38,3 +38,6 @@ Schedule::command('stands:sync')
     ->everyMinute()
     ->when(fn () => StandWorkbook::query()->where('source', StandWorkbook::SOURCE_GOOGLE)->exists())
     ->withoutOverlapping();
+
+// Database and uploaded files, 3:15 am in Colombia. Failures are emailed to the admins and shown in Copias de seguridad.
+Schedule::command('crm:backup')->dailyAt('03:15')->timezone('America/Bogota')->withoutOverlapping();

@@ -489,12 +489,13 @@ class CampaignController extends Controller
 
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:120'],
-            'estado' => ['nullable', 'in:sent,failed,skipped,pending,opened,clicked,unsubscribed'],
+            'estado' => ['nullable', 'in:sent,failed,skipped,pending,opened,clicked,unsubscribed,bounced'],
         ]);
 
         $campaign->loadMissing('creator:id,name');
         $stats = $this->stats(Campaign::withStats()->findOrFail($campaign->id));
         $stats['unsubscribed'] = $this->unsubscribed($campaign)->count();
+        $stats['bounced'] = $campaign->recipients()->whereNotNull('bounced_at')->count();
 
         $recipients = $campaign->recipients()
             ->with('contact:id,first_name,last_name')
@@ -502,6 +503,7 @@ class CampaignController extends Controller
             ->when($filters['estado'] ?? null, fn (Builder $q, string $status) => match ($status) {
                 'opened' => $q->whereNotNull('opened_at'),
                 'clicked' => $q->whereNotNull('clicked_at'),
+                'bounced' => $q->whereNotNull('bounced_at'),
                 'pending' => $q->whereIn('status', [CampaignRecipient::PENDING, CampaignRecipient::QUEUED]),
                 'unsubscribed' => $q->whereIn('id', $this->unsubscribed($campaign)->select('campaign_recipients.id')),
                 default => $q->where('status', $status),
@@ -521,6 +523,7 @@ class CampaignController extends Controller
                 'opened_at' => $r->opened_at?->toIso8601String(),
                 'clicked_at' => $r->clicked_at?->toIso8601String(),
                 'click_count' => $r->click_count,
+                'bounce' => $r->bounce_type,
             ]);
 
         $links = CampaignClick::query()

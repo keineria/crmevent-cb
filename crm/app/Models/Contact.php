@@ -81,6 +81,7 @@ class Contact extends Model
             'subscription_requested_at' => 'datetime',
             'subscribed_at' => 'datetime',
             'unsubscribed_at' => 'datetime',
+            'bounced_at' => 'datetime',
         ];
     }
 
@@ -93,6 +94,11 @@ class Contact extends Model
         static::saving(function (Contact $contact) {
             if ($contact->email !== null) {
                 $contact->email = Str::lower(trim($contact->email)) ?: null;
+            }
+            // A corrected address deserves a new try.
+            if ($contact->exists && $contact->isDirty('email')) {
+                $contact->bounced_at = null;
+                $contact->bounce_reason = null;
             }
         });
     }
@@ -148,11 +154,11 @@ class Contact extends Model
     }
 
     /**
-     * Contacts that may receive broadcasts: they gave consent and have not unsubscribed.
+     * Contacts that may receive broadcasts: they gave consent, have not unsubscribed and their address works.
      */
     public function scopeMailable(Builder $query): void
     {
-        $query->whereNotNull('email')->where('marketing_consent', true)->whereNull('unsubscribed_at');
+        $query->whereNotNull('email')->where('marketing_consent', true)->whereNull('unsubscribed_at')->whereNull('bounced_at');
     }
 
     /** Expects withHistory() or loaded participants when the contact has no fair attended. */

@@ -31,6 +31,8 @@ class CampaignTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // A Tuesday at 10 am in Bogotá: inside the hours allowed for advertising, whatever time the tests run.
+        $this->travelTo('2026-12-22 15:00:00');
 
         $this->seed(RoleSeeder::class);
     }

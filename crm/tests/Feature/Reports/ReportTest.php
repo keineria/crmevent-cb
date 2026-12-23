@@ -310,4 +310,37 @@ class ReportTest extends TestCase
         $this->actingAs($this->staff(Roles::ANALYST))->get('/reports?anio=2027')
             ->assertInertia(fn (Assert $page) => $page->where('summary.participants', 2)->where('summary.trips', 2));
     }
+
+    public function test_comparison_accumulates_each_fair_day_by_day(): void
+    {
+        // Today is 2027-08-20; the 2027 fair starts Sep 30.
+        $this->participant('Ana', [10], orderedAt: '2027-08-10 15:00:00')->activities()->update(['total' => 300000]);
+        // 8 pm of the 11th in Bogotá, already the 12th in UTC.
+        $this->participant('Luis', [10], orderedAt: '2027-08-12 01:00:00')->activities()->update(['total' => 200000]);
+        $this->participant('Sin pagar', [10], status: 'pending');
+
+        $this->imported('Eva', 'Uno', ['FECHA' => '2025-01-10'], year: 2025)->editions()->update(['spent' => 90000]);
+        $this->imported('Leo', 'Dos', ['FECHA' => '2025-01-12'], year: 2025);
+        $this->imported('Sin', 'Fecha', [], year: 2025);
+        $this->imported('Fecha', 'Mala', ['FECHA' => '2015-01-12'], year: 2025);
+
+        $this->actingAs($this->staff(Roles::ANALYST))->get('/reports/comparacion')->assertInertia(fn (Assert $page) => $page
+            ->component('reports/comparison')
+            ->count('editions', 2)
+            ->where('editions.0.year', 2027)
+            ->where('editions.0.open', true)
+            ->where('editions.0.opened', '2027-08-10')
+            ->where('editions.0.fair', '2027-09-30')
+            ->where('editions.0.people', [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2])
+            ->where('editions.0.money.1', 500000)
+            ->where('editions.1.opened', '2025-01-10')
+            ->where('editions.1.undated', 2)
+            ->where('editions.1.people', fn ($p) => $p->take(3)->all() === [1, 1, 2] && $p->count() === 35)
+            ->where('editions.1.money.0', 90000));
+
+        // Registration admins don't see money anywhere else either.
+        $this->actingAs($this->staff(Roles::REGISTRATION_ADMIN))->get('/reports/comparacion')
+            ->assertInertia(fn (Assert $page) => $page->where('editions.0.money', null)->has('editions.0.people'));
+        $this->actingAs($this->staff(Roles::MARKETING))->get('/reports/comparacion')->assertForbidden();
+    }
 }

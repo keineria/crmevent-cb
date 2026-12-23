@@ -14,6 +14,8 @@ class PassLinks
 
     public const WALLET = 'wallet';
 
+    public const EMERGENCY = 'emergency';
+
     public static function token(RegistrationParticipant $participant, string $kind): string
     {
         return substr(hash_hmac('sha256', "{$kind}|{$participant->id}", (string) config('app.key')), 0, 32);
@@ -27,6 +29,11 @@ class PassLinks
     public static function calendar(RegistrationParticipant $participant): string
     {
         return route('passes.calendar', [$participant, self::token($participant, self::CALENDAR)]);
+    }
+
+    public static function emergency(RegistrationParticipant $participant): string
+    {
+        return route('passes.emergency', [$participant, self::token($participant, self::EMERGENCY)]);
     }
 
     public static function apple(RegistrationParticipant $participant): ?string

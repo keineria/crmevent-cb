@@ -1,0 +1,14 @@
+/* One colour per fair. Checked for all pairs (colour blindness and normal vision) on the light and dark surfaces. */
+.fair-lines {
+    --fair-1: #2a78d6;
+    --fair-2: #eb6834;
+    --fair-3: #1baf7a;
+    --fair-4: #4a3aa7;
+}
+
+.dark .fair-lines {
+    --fair-1: #3987e5;
+    --fair-2: #d95926;
+    --fair-3: #199e70;
+    --fair-4: #5f45d6;
+}

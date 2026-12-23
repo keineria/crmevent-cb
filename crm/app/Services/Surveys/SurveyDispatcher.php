@@ -117,7 +117,7 @@ class SurveyDispatcher
      */
     public function send(Survey $survey): int
     {
-        $perHour = max(1, (int) config('crm.survey_emails_per_hour'));
+        $perHour = MailSetting::transactionalPerHour('survey_emails_per_hour');
         // Surveys of several activities can end at once: they share one line, so the mailbox limit holds.
         $waiting = SurveyInvitation::whereNull('sent_at')->whereNull('failed_at')->where('queued_at', '>', now()->subDay())->count();
         $count = 0;

@@ -4,7 +4,7 @@ Tags: woocommerce, crm, api, inscripciones
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -50,6 +50,9 @@ La clave anterior deja de funcionar de inmediato. Pega la nueva clave en el CRM 
 Es probable que el servidor elimine la cabecera Authorization. El CRM puede enviar la clave en la cabecera `X-CRM-Key`.
 
 == Changelog ==
+
+= 1.4.0 =
+* "Agregar actividades" desde el check-in del CRM vuelve a funcionar con EVR 0.2.83 o superior: la mesa confirma en el CRM que la persona autorizó el tratamiento de sus datos y el puente se lo pasa al plugin.
 
 = 1.3.0 =
 * `/orders` y `/orders/lookup` traen los datos para la contabilidad del CRM: pasarela de pago y su título, ID de la transacción y otras referencias del pago (Wompi, PayU…), dirección y código postal de facturación, campos extra del checkout (documento, NIT…), reembolsos e impuestos. Nunca se envían claves, tokens ni datos de tarjetas.

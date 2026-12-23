@@ -214,6 +214,11 @@ class EvrClient
             return 'El plugin EVR CRM Bridge de WordPress no tiene esta función. Actualízalo a la versión 1.2 o superior.';
         }
 
+        // The CRM always sends the authorization; bridges before 1.4 drop it and the plugin then asks for it.
+        if (str_contains((string) $response->json('message'), 'autorizó el tratamiento de sus datos')) {
+            return 'Para agregar actividades hay que actualizar en WordPress el plugin EVR CRM Bridge 1.4 y purgar la caché de LiteSpeed.';
+        }
+
         return match ($response->status()) {
             401, 403 => 'La clave no es válida. Cópiala de nuevo desde WordPress › Ajustes › CRM 360.',
             404 => $response->json('code') === 'evr_crm_not_found' ? (string) $response->json('message') : 'No se encontró la API. Revisa la URL y que el plugin EVR CRM Bridge esté activo.',

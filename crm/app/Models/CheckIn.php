@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * A participant arriving to one of their activities. Lives only in the CRM; the plugin knows nothing about it.
  */
-#[Fillable(['registration_activity_id', 'registration_participant_id', 'evr_activity_id', 'method', 'user_id', 'checked_in_at'])]
+#[Fillable(['registration_activity_id', 'registration_participant_id', 'evr_activity_id', 'method', 'user_id', 'guide_name', 'checked_in_at'])]
 class CheckIn extends Model
 {
     /** The fair runs in Colombia: "today" at the desk is Bogotá's today. */
@@ -22,6 +22,9 @@ class CheckIn extends Model
     public const METHOD_SEARCH = 'busqueda';
 
     public const METHOD_LIST = 'lista';
+
+    /** Ticked on the guide's sheet, outside the CRM. Never sent by the desk. */
+    public const METHOD_GUIDE = 'guia';
 
     public const METHODS = [self::METHOD_QR, self::METHOD_DOCUMENT, self::METHOD_SEARCH, self::METHOD_LIST];
 

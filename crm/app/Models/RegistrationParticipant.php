@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 #[Fillable([
     'registration_id', 'contact_id', 'evr_order_participant_id', 'evr_participant_id', 'full_name', 'email',
     'document_type', 'document_number', 'whatsapp', 'shirt_size', 'meal_type', 'allergies', 'entity', 'registered_by',
-    'checkin_code', 'qr_queued_at', 'qr_sent_at',
+    'checkin_code', 'qr_queued_at', 'qr_sent_at', 'emergency_name', 'emergency_phone',
 ])]
 class RegistrationParticipant extends Model
 {
@@ -22,6 +22,13 @@ class RegistrationParticipant extends Model
     {
         static::creating(function (self $participant) {
             $participant->checkin_code ??= self::newCheckinCode();
+
+            // Someone who already left an emergency contact and buys again keeps it.
+            if ($participant->evr_participant_id > 0 && ! $participant->emergency_phone) {
+                $known = self::where('evr_participant_id', $participant->evr_participant_id)->whereNotNull('emergency_phone')->first();
+                $participant->emergency_name = $known?->emergency_name;
+                $participant->emergency_phone = $known?->emergency_phone;
+            }
         });
     }
 

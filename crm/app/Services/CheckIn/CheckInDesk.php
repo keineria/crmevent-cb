@@ -11,6 +11,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
@@ -142,6 +143,34 @@ class CheckInDesk
         }
 
         return $result;
+    }
+
+    /**
+     * An arrival ticked on the guide's sheet, which may reach the CRM hours later. Already registered ones stay as they were.
+     */
+    public function checkInFromGuide(RegistrationActivity $seat, ?string $guide, Carbon $at): void
+    {
+        if (! in_array($seat->status, RegistrationActivity::ACTIVE_STATUSES, true) || ! $seat->participant->registration()->first()?->isPaid()) {
+            throw new CheckInRefused("«{$seat->name}» ya no está activa en su inscripción.");
+        }
+        if ($seat->checkIn) {
+            return;
+        }
+
+        try {
+            CheckIn::create([
+                'registration_activity_id' => $seat->id,
+                'registration_participant_id' => $seat->registration_participant_id,
+                'evr_activity_id' => $seat->evr_activity_id,
+                'method' => CheckIn::METHOD_GUIDE,
+                'guide_name' => $guide,
+                'checked_in_at' => $at,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            return;
+        }
+
+        AuditLog::record('checkin.created', $seat->participant, ['actividades' => [$seat->name], 'metodo' => CheckIn::METHOD_GUIDE, 'guia' => $guide]);
     }
 
     public function undo(CheckIn $checkIn): void

@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Public\CampaignTrackingController;
+use App\Http\Controllers\Public\EmergencyContactController;
+use App\Http\Controllers\Public\GuideSheetController;
 use App\Http\Controllers\Public\PassController;
 use App\Http\Controllers\Public\SubscriptionController;
 use App\Http\Controllers\Public\UnsubscribeController;
@@ -35,6 +37,15 @@ Route::middleware('throttle:30,1')->prefix('pase/{participant}/{token}')->name('
     Route::get('calendario.ics', [PassController::class, 'calendar'])->name('calendar');
     Route::get('apple', [PassController::class, 'apple'])->name('apple');
     Route::get('google', [PassController::class, 'google'])->name('google');
+    Route::get('emergencia', [EmergencyContactController::class, 'show'])->name('emergency');
+    Route::post('emergencia', [EmergencyContactController::class, 'store'])->name('emergency.store');
+});
+
+// The guide's list of an outing, on their own phone and without a CRM user.
+Route::get('guia/sw.js', [GuideSheetController::class, 'worker'])->name('guide.worker');
+Route::middleware('throttle:60,1')->where(['token' => '[A-Za-z0-9]{40}'])->group(function () {
+    Route::get('guia/{token}', [GuideSheetController::class, 'show'])->name('guide.show');
+    Route::post('guia/{token}/llegadas', [GuideSheetController::class, 'sync'])->name('guide.sync');
 });
 
 require __DIR__.'/contacts.php';

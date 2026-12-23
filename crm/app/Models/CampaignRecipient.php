@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
-#[Fillable(['campaign_id', 'contact_id', 'email', 'token', 'status', 'error', 'attempted_at', 'sent_at', 'opened_at', 'open_count', 'clicked_at', 'click_count'])]
+#[Fillable(['campaign_id', 'contact_id', 'email', 'token', 'status', 'error', 'attempted_at', 'sent_at', 'opened_at', 'open_count', 'clicked_at', 'click_count', 'bounced_at', 'bounce_type'])]
 class CampaignRecipient extends Model
 {
     public const PENDING = 'pending';
@@ -50,6 +50,7 @@ class CampaignRecipient extends Model
             'sent_at' => 'datetime',
             'opened_at' => 'datetime',
             'clicked_at' => 'datetime',
+            'bounced_at' => 'datetime',
         ];
     }
 

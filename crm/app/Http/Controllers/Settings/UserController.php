@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Services\Auth\TwoFactor;
 use App\Support\Roles;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,6 +30,7 @@ class UserController extends Controller
                 'roles' => $u->roles->pluck('name'),
                 'is_me' => $u->id === $request->user()->id,
                 'active' => $u->isActive(),
+                'two_factor' => $u->hasTwoFactor(),
                 'last_login_at' => $u->last_login_at?->toIso8601String(),
                 'created_at' => $u->created_at?->toIso8601String(),
             ]),
@@ -120,6 +122,19 @@ class UserController extends Controller
         AuditLog::record('user.deactivated', $user);
 
         return back()->with('success', "Usuario desactivado: {$user->email}. Ya no puede entrar, y su historial se conserva.");
+    }
+
+    /** For someone who lost the phone with the codes: they enter with the password and can turn it on again. */
+    public function resetTwoFactor(User $user, TwoFactor $twoFactor): RedirectResponse
+    {
+        if (! $user->hasTwoFactor()) {
+            return back();
+        }
+
+        $twoFactor->disable($user);
+        AuditLog::record('user.two_factor_reset', $user);
+
+        return back()->with('success', "Verificación en dos pasos apagada para {$user->email}. Pídele que la active de nuevo con su celular nuevo.");
     }
 
     public function destroy(Request $request, User $user): RedirectResponse

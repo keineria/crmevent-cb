@@ -120,9 +120,15 @@ export default function Reports() {
                 </div>
 
                 <section className="space-y-3 rounded-xl border p-4" aria-labelledby="timeline-heading">
-                    <h2 id="timeline-heading" className="text-base font-semibold">
-                        Participantes nuevos por día
-                    </h2>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 id="timeline-heading" className="text-base font-semibold">
+                            Participantes nuevos por día
+                        </h2>
+                        <Link href="/reports/comparacion" className="text-primary flex items-center gap-1 text-sm font-medium hover:underline">
+                            Comparar con ferias anteriores
+                            <ChevronRight className="size-4" aria-hidden />
+                        </Link>
+                    </div>
                     <TimelineChart points={timeline} />
                 </section>
             </div>
