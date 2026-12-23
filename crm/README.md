@@ -38,6 +38,8 @@ npm run types && npm run lint && npm run format:check && npm run build
 | Campañas, plantillas y públicos | Listo |
 | EVR Bridge: sincronización con el plugin | Listo |
 | Check-in, certificados, encuestas, portal, finanzas, contabilidad, reportes y stand comercial | Listo |
+| Salidas: hoja del guía (PDF y celular sin internet), contacto de emergencia y avisos por WhatsApp o correo | Listo (WhatsApp requiere cuenta de Zoho CPaaS) |
+| Portal de inscritos en español e inglés | Listo |
 | Verificación en dos pasos y copias de seguridad | Listo |
 
 Las variables `MAIL_*` del `.env` solo cubren correos del sistema (por ejemplo, recuperar contraseña). Los correos a participantes usan la cuenta configurada en **Configuración › Correo de envíos**, guardada cifrada con `APP_KEY`.

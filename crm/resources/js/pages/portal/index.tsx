@@ -105,7 +105,11 @@ export default function Portal({ lang, people, challenge, helpEmail }: Props) {
                             )}
                             <Button variant="outline" size="sm" asChild>
                                 <a href={`/inscritos?idioma=${other}`} lang={other} hrefLang={other}>
-                                    <Languages className="size-4" aria-hidden /> {t.switchTo}
+                                    <Languages className="size-4" aria-hidden />
+                                    <span className="sr-only sm:not-sr-only">{t.switchTo}</span>
+                                    <span className="uppercase sm:hidden" aria-hidden>
+                                        {other}
+                                    </span>
                                 </a>
                             </Button>
                         </div>

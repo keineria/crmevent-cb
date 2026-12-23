@@ -69,7 +69,10 @@ export default function WhatsAppSettings() {
                     </p>
 
                     <ol className="text-muted-foreground list-decimal space-y-2 pl-5 text-sm">
-                        <li>En Zoho CPaaS conecta tu número en Configuración › WhatsApp. No puede estar en uso en la app de WhatsApp del celular.</li>
+                        <li>
+                            En Zoho CPaaS conecta tu número en Configuración › WhatsApp. Lo más seguro es usar uno que no esté en la app de WhatsApp
+                            de un celular.
+                        </li>
                         <li>
                             Crea una plantilla de categoría Utilidad, en español, con este texto y envíala a aprobar:
                             <span className="bg-muted text-foreground mt-2 block rounded-md p-3 select-all">{templateText}</span>

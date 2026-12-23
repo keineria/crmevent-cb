@@ -40,7 +40,7 @@ const es = {
 };
 
 const en: typeof es = {
-    title: 'Registered attendees',
+    title: 'Registrations',
     other: 'New search',
     switchTo: 'Español',
     lookup: {
